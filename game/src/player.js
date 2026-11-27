@@ -60,9 +60,10 @@ function slide(world, player, axis, delta) {
 export function stepPlayer(player, world, move, dt) {
   const forwardX = -Math.sin(player.yaw);
   const forwardZ = -Math.cos(player.yaw);
-  // Screen-right follows the camera's rolled up vector, so strafing matches the view when inverted.
-  const rightX = Math.cos(player.yaw);
-  const rightZ = -Math.sin(player.yaw);
+  // Screen-right follows the camera's rolled up vector: a 180° roll swaps left and right, so strafe
+  // is negated while inverted instead of walking against the view.
+  const rightX = player.upSign * Math.cos(player.yaw);
+  const rightZ = -player.upSign * Math.sin(player.yaw);
 
   const wishX = forwardX * move.forward + rightX * move.strafe;
   const wishZ = forwardZ * move.forward + rightZ * move.strafe;
@@ -76,7 +77,8 @@ export function stepPlayer(player, world, move, dt) {
   player.vel.y -= player.upSign * GRAVITY * dt;
   player.vel.y = Math.max(-MAX_FALL, Math.min(MAX_FALL, player.vel.y));
   if (move.jump && player.onGround) {
-    player.vel.y = -player.upSign * JUMP_SPEED;
+    // Away from the feet: up when standing on the floor, down when walking under the inverted island.
+    player.vel.y = player.upSign * JUMP_SPEED;
     player.onGround = false;
   }
 

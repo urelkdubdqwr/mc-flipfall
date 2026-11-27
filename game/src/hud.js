@@ -1,6 +1,6 @@
 // The HUD: glimmer count, score, grip pips, clock, hotbar and the title and end screens. It only
 // writes to the DOM when a value actually changes, and it owns every overlay the player reads.
-import { BLOCK, GRIP_MAX, HOTBAR } from './config.js';
+import { ANCHOR, BLOCK, FLIP_COOLDOWN, GRIP_MAX, HOTBAR } from './config.js';
 import { MODE } from './game.js';
 
 function clock(seconds) {
@@ -25,6 +25,9 @@ export function createHud() {
   const endBest = $('end-best');
   const flipBar = $('flip-bar');
   const flipFill = $('flip-fill');
+  const goalFill = $('goal-fill');
+  const goalText = $('goal-text');
+  const anchorHint = $('anchor-hint');
 
   const pips = [];
   for (let i = 0; i < GRIP_MAX; i += 1) {
@@ -52,6 +55,8 @@ export function createHud() {
   let lastGrip = -1;
   let lastSlot = -1;
   let lastToast = '';
+  let lastGoal = '';
+  let lastAnchor = false;
 
   return {
     update(game) {
@@ -90,6 +95,23 @@ export function createHud() {
           slot.value = value;
         }
       });
+      const remaining = Math.max(0, run.total - run.glimmers);
+      const goal = `${run.total > 0 ? Math.round((run.glimmers / run.total) * 100) : 0}%`;
+      if (goal !== lastGoal) {
+        goalFill.style.width = goal;
+        lastGoal = goal;
+      }
+      const goalWord = run.total === 0
+        ? 'No glimmers to find'
+        : remaining === 0
+          ? 'All glimmers carried out'
+          : `Carry every glimmer out · ${remaining} left`;
+      if (goalWord !== goalText.textContent) goalText.textContent = goalWord;
+      const nearAnchor = run.mode === MODE.PLAY && game.target?.block === ANCHOR;
+      if (nearAnchor !== lastAnchor) {
+        anchorHint.classList.toggle('shown', nearAnchor);
+        lastAnchor = nearAnchor;
+      }
       const text = run.message;
       if (text !== lastToast) {
         toast.textContent = text;
@@ -98,7 +120,7 @@ export function createHud() {
       }
       if (game.flip.cooldown > 0) {
         flipBar.classList.add('shown');
-        flipFill.style.transform = `scaleX(${1 - game.flip.cooldown / 1.2})`;
+        flipFill.style.transform = `scaleX(${1 - game.flip.cooldown / FLIP_COOLDOWN})`;
       } else {
         flipBar.classList.remove('shown');
       }

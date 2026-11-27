@@ -60,6 +60,8 @@ export function breakBlock(game, cell) {
     game.run.glimmers += 1;
     game.run.score += GLIMMER_SCORE;
     game.run.grip = Math.min(game.run.gripMax, game.run.grip + 1);
+    game.run.message = `Glimmer ${game.run.glimmers} of ${game.run.total} · +${GLIMMER_SCORE}`;
+    game.run.messageTime = 1.8;
     game.onGlimmer?.(cell);
   } else if (kind.placeable) {
     game.run.stock[id] = (game.run.stock[id] ?? 0) + 1;

@@ -1,9 +1,10 @@
 // Boot and the one loop: the mouse turns the view, input becomes a fixed-step simulation, the HUD reads
 // the run and the renderer paints it. Title, play, paused, won and lost are all just run modes here.
-import { STEP } from './config.js';
-import { MODE, createGame, resetRun, stepGame } from './game.js';
+import { BLOCK, GLIMMER, STEP } from './config.js';
+import { MODE, createGame, flipGravity, resetRun, stepGame } from './game.js';
 import { createHud } from './hud.js';
 import { createInput } from './input.js';
+import { breakBlock } from './mining.js';
 import { createRenderer } from './render.js';
 
 const MAX_FRAME = 0.25;
@@ -11,12 +12,19 @@ const MAX_FRAME = 0.25;
 const params = new URLSearchParams(window.location.search);
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
+const shot = params.get('shot');
 
 const canvas = document.getElementById('game');
 const pauseScreen = document.getElementById('pause');
 const renderer = createRenderer(canvas);
 const hud = createHud();
 const game = createGame(seed);
+
+// Broken blocks throw their own coloured shards; the renderer owns the particles.
+game.onBlockBroken = (cell, id) => {
+  const kind = BLOCK[id];
+  if (kind) renderer.burst(cell, kind.color);
+};
 
 const input = createInput(canvas, (locked) => {
   if (locked) {
@@ -44,7 +52,45 @@ let last = performance.now();
 let accumulator = 0;
 let pendingPlaces = 0;
 let shownEnd = null;
+let ready = false;
 const controls = { forward: 0, strafe: 0, jump: false, digging: false, places: 0 };
+
+/** Deterministic scenes behind the `?shot=` queries in shots.json, for the hand-in screenshots. */
+function setupShot() {
+  if (shot !== 'start' && shot !== 'play' && shot !== 'end') return;
+  if (shot !== 'start') {
+    resetRun(game);
+    hud.showTitle(false);
+  } else {
+    // Title scene: stand back and look up so both islands are in frame behind the title.
+    game.player.pos = { x: 24.5, y: 21.05, z: 35.5 };
+    game.player.yaw = 0;
+    game.player.pitch = 0.55;
+  }
+  if (shot === 'play') {
+    // Stand a few paces off the floor anchor, crosshair on the crystal, with one glimmer already carried.
+    game.player.pos = { x: 24.5, y: 21.05, z: 29.5 };
+    game.player.yaw = 0;
+    game.player.pitch = -0.22;
+    for (let y = 0; y < game.world.height && game.run.glimmers < 1; y += 1) {
+      for (let z = 0; z < game.world.depth && game.run.glimmers < 1; z += 1) {
+        for (let x = 0; x < game.world.width && game.run.glimmers < 1; x += 1) {
+          if (game.world.get(x, y, z) === GLIMMER) breakBlock(game, { x, y, z });
+        }
+      }
+    }
+  }
+  if (shot === 'end') {
+    game.run.glimmers = game.run.total;
+    game.run.time = 96;
+    game.run.score = 1180;
+    game.run.mode = MODE.WON;
+    hud.fillEnd(game);
+    hud.showEnd(MODE.WON);
+  }
+}
+
+setupShot();
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -54,7 +100,7 @@ function frame(now) {
 
   const look = input.takeLook();
   if (game.run.mode === MODE.PLAY) {
-    game.player.yaw += look.yaw;
+    game.player.yaw -= look.yaw;
     game.player.pitch -= look.pitch;
   }
 
@@ -89,7 +135,15 @@ function frame(now) {
   }
 
   renderer.draw(game);
+  if (!ready) {
+    ready = true;
+    window.__flipfall.ready = true;
+  }
 }
 
-window.__flipfall = { game, renderer, hud, input };
+window.__flipfall = {
+  game, renderer, hud, input, ready: false, shot,
+  flip: () => flipGravity(game),
+};
+if (shot === 'start') hud.showTitle(true);
 requestAnimationFrame(frame);

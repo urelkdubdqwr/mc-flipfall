@@ -66,13 +66,13 @@ export function createWorld(random) {
       const floorEdge = Math.hypot(u, v) * (0.82 + shape((x + 0.5) / W, (z + 0.5) / D) * 0.42);
       if (floorEdge < 1) {
         const thick = 3 + Math.round((1 - floorEdge * floorEdge) * 4 + depthNoise((z + 0.5) / D, (x + 0.5) / W) * 2);
-        buildColumn(world, x, z, FLOOR_TOP, thick, 1, shade);
+        buildColumn(world, x, z, FLOOR_TOP, thick, -1, shade);
       }
 
       const ceilEdge = Math.hypot(u + 0.03, v - 0.02) * (0.84 + ceilingShape((x + 0.5) / D, (z + 0.5) / W) * 0.4);
       if (ceilEdge < 1) {
         const thick = 3 + Math.round((1 - ceilEdge * ceilEdge) * 4 + depthNoise((x + 0.5) / W, (z + 0.5) / D) * 2);
-        buildColumn(world, x, z, CEIL_SKIN, thick, -1, shade);
+        buildColumn(world, x, z, CEIL_SKIN, thick, 1, shade);
       }
     }
   }

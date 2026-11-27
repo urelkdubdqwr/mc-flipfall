@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flipfall — mine the shelf, break gravity, build upside down</title>
+<link rel="icon" href="data:,">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js" } }
 </script>
@@ -34,6 +35,10 @@
   .of { font-size: 15px; color: var(--dim); }
   #score-row { margin-top: 8px; display: flex; justify-content: space-between; align-items: baseline; }
   #score { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #goal { margin-top: 10px; }
+  #goal-bar { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  #goal-fill { height: 100%; width: 0%; border-radius: 2px; background: linear-gradient(90deg, var(--amber), #ffe0b0); transition: width 0.25s; }
+  #goal-text { margin-top: 5px; font-size: 10.5px; letter-spacing: 0.07em; color: var(--dim); }
   #grip { margin-top: 10px; display: flex; gap: 5px; }
   .pip { width: 26px; height: 5px; border-radius: 3px; background: var(--aqua); box-shadow: 0 0 8px rgba(126, 240, 226, 0.55); transition: background 0.2s; }
   .pip.spent { background: rgba(255, 255, 255, 0.14); box-shadow: none; }
@@ -51,6 +56,11 @@
   #flip-bar { position: absolute; left: 50%; top: calc(50% + 26px); width: 120px; margin-left: -60px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); opacity: 0; transition: opacity 0.15s; }
   #flip-bar.shown { opacity: 1; }
   #flip-fill { height: 100%; border-radius: 2px; background: var(--aqua); transform-origin: left; transform: scaleX(0); }
+  #anchor-hint { position: absolute; left: 50%; top: calc(50% + 40px); transform: translateX(-50%); white-space: nowrap;
+    font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--aqua);
+    background: rgba(10, 12, 22, 0.72); border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px;
+    opacity: 0; transition: opacity 0.15s; }
+  #anchor-hint.shown { opacity: 1; }
 
   #hotbar { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
   .slot { width: 92px; height: 62px; padding: 6px 8px; box-sizing: border-box; position: relative;
@@ -101,11 +111,16 @@
     <div class="label">Glimmers</div>
     <div id="glimmer-row"><span id="glimmers">0</span><span class="of">/ <span id="glimmer-total">0</span></span></div>
     <div id="score-row"><span class="label">Score</span><span id="score">0</span></div>
+    <div id="goal">
+      <div id="goal-bar"><div id="goal-fill"></div></div>
+      <div id="goal-text">Carry every glimmer out</div>
+    </div>
     <div id="grip" title="Grip: each fall into the void costs one"></div>
   </div>
   <div id="clock" class="panel">0:00</div>
   <div id="crosshair"></div>
   <div id="flip-bar"><div id="flip-fill"></div></div>
+  <div id="anchor-hint">LMB · strike the anchor</div>
   <div id="hotbar"></div>
   <div id="toast"></div>
 </div>

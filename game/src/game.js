@@ -1,10 +1,10 @@
 // The run itself: state, the per-step simulation, the score, the way you lose and the way you win.
 // Everything here is plain data plus stepGame, so a screenshot scene can drive the same rules.
 import {
-  FALL_PENALTY, GRIP_MAX, REACH, STORAGE_KEY, VOID_HIGH, VOID_LOW,
+  ANCHOR, FALL_PENALTY, FLIP_COOLDOWN, GRIP_MAX, REACH, STORAGE_KEY, VOID_HIGH, VOID_LOW,
 } from './config.js';
 import { heldKind, placeBlock, raycastVoxel, updateMining } from './mining.js';
-import { createPlayer, eyeOf, lookOf, stepPlayer } from './player.js';
+import { bodyAt, createPlayer, eyeOf, lookOf, stepPlayer } from './player.js';
 import { createRandom } from './random.js';
 import { createWorld } from './world.js';
 
@@ -86,8 +86,37 @@ export function fallOut(game) {
     game.onLost?.();
     return;
   }
-  game.message = `The void takes ${FALL_PENALTY} · ${run.grip} grip left`;
+  run.message = `The void takes ${FALL_PENALTY} · ${run.grip} grip left`;
   run.messageTime = 3;
+}
+
+/**
+ * Striking an anchor crystal turns gravity around: the player's up becomes down and a small kick
+ * sends them off the crust they were standing on. The same rule runs both ways, so the dead centre
+ * anchor of each island is the door to the other.
+ */
+export function flipGravity(game) {
+  const { player, run, world } = game;
+  if (game.flip.cooldown > 0) return false;
+  player.upSign *= -1;
+  player.vel = { x: 0, y: -player.upSign * 3.2, z: 0 };
+  player.onGround = false;
+  // The body now hangs the other way, so the old surface is inside it. Lift the feet off that
+  // surface until the box is clear; the same nudge becomes the kick that throws you to the far island.
+  const clearDir = -player.upSign;
+  for (let i = 0; i < 40 && bodyAt(world, player.pos, player.upSign); i += 1) {
+    player.pos.y += clearDir * 0.06;
+  }
+  if (bodyAt(world, player.pos, player.upSign)) {
+    const at = player.upSign === -1 ? world.spawn.up : world.spawn.down;
+    player.pos = { x: at.x, y: at.y, z: at.z };
+  }
+  game.flip.cooldown = FLIP_COOLDOWN;
+  game.shake = 0.45;
+  run.message = player.upSign === -1 ? 'Gravity flips — fall up' : 'Gravity flips — fall down';
+  run.messageTime = 2.6;
+  game.onFlip?.(player.upSign);
+  return true;
 }
 
 function win(game) {
@@ -126,8 +155,15 @@ export function stepGame(game, controls, dt) {
 
   game.target = raycastVoxel(world, eyeOf(player), lookOf(player), REACH);
 
-  if (controls.digging) updateMining(game, dt);
-  else game.mining = null;
+  const strikingAnchor = game.target?.block === ANCHOR;
+  if (strikingAnchor && controls.digging) {
+    flipGravity(game);
+    game.mining = null;
+  } else if (controls.digging) {
+    updateMining(game, dt);
+  } else {
+    game.mining = null;
+  }
 
   for (let i = 0; i < (controls.places ?? 0); i += 1) {
     const kind = heldKind(game);
@@ -139,5 +175,5 @@ export function stepGame(game, controls, dt) {
   }
 
   if (player.pos.y < VOID_LOW || player.pos.y > VOID_HIGH) fallOut(game);
-  else if (run.glimmers >= run.total) win(game);
+  else if (run.total > 0 && run.glimmers >= run.total) win(game);
 }

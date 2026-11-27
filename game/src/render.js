@@ -113,24 +113,31 @@ export function createRenderer(canvas) {
     for (const mesh of blockGroup.children) mesh.dispose();
     blockGroup.clear();
 
-    for (const id of BLOCK_IDS) {
-      if (BLOCK[id].anchor) continue;
-      const spots = [];
-      for (let y = 0; y < world.height; y += 1) {
-        for (let z = 0; z < world.depth; z += 1) {
-          for (let x = 0; x < world.width; x += 1) {
-            if (world.get(x, y, z) !== id) continue;
-            const open = !world.solid(x + 1, y, z) || !world.solid(x - 1, y, z)
-              || !world.solid(x, y + 1, z) || !world.solid(x, y - 1, z)
-              || !world.solid(x, y, z + 1) || !world.solid(x, y, z - 1);
-            if (open) spots.push([x, y, z]);
+    // One pass over the grid: only cells with an exposed face become cubes, bucketed per block kind.
+    const visible = new Map();
+    for (let y = 0; y < world.height; y += 1) {
+      for (let z = 0; z < world.depth; z += 1) {
+        for (let x = 0; x < world.width; x += 1) {
+          const id = world.get(x, y, z);
+          if (id === 0 || BLOCK[id].anchor) continue;
+          const open = !world.solid(x + 1, y, z) || !world.solid(x - 1, y, z)
+            || !world.solid(x, y + 1, z) || !world.solid(x, y - 1, z)
+            || !world.solid(x, y, z + 1) || !world.solid(x, y, z - 1);
+          if (!open) continue;
+          let bucket = visible.get(id);
+          if (!bucket) {
+            bucket = [];
+            visible.set(id, bucket);
           }
+          bucket.push([x, y, z]);
         }
       }
-      if (spots.length === 0) continue;
+    }
+
+    const matrix = new THREE.Matrix4();
+    const tint = new THREE.Color();
+    for (const [id, spots] of visible) {
       const mesh = new THREE.InstancedMesh(BOX, materials[id], spots.length);
-      const matrix = new THREE.Matrix4();
-      const tint = new THREE.Color();
       spots.forEach(([x, y, z], i) => {
         matrix.makeTranslation(x + 0.5, y + 0.5, z + 0.5);
         mesh.setMatrixAt(i, matrix);
@@ -200,9 +207,13 @@ export function createRenderer(canvas) {
     const eye = eyeOf(player);
     const look = lookOf(player);
     const up = upOf(player);
-    camera.position.set(eye.x, eye.y, eye.z);
+    const jolt = (game.shake ?? 0) * 0.14;
+    const ex = eye.x + (Math.random() - 0.5) * jolt;
+    const ey = eye.y + (Math.random() - 0.5) * jolt;
+    const ez = eye.z + (Math.random() - 0.5) * jolt;
+    camera.position.set(ex, ey, ez);
     camera.up.set(up.x, up.y, up.z);
-    camera.lookAt(eye.x + look.x, eye.y + look.y, eye.z + look.z);
+    camera.lookAt(ex + look.x, ey + look.y, ez + look.z);
 
     for (const crystal of crystals) {
       crystal.mesh.rotation.y = time * 0.9;
