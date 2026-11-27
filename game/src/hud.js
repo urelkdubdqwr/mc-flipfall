@@ -1,0 +1,132 @@
+// The HUD: glimmer count, score, grip pips, clock, hotbar and the title and end screens. It only
+// writes to the DOM when a value actually changes, and it owns every overlay the player reads.
+import { BLOCK, GRIP_MAX, HOTBAR } from './config.js';
+import { MODE } from './game.js';
+
+function clock(seconds) {
+  const whole = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+export function createHud() {
+  const $ = (id) => document.getElementById(id);
+  const glimmers = $('glimmers');
+  const total = $('glimmer-total');
+  const score = $('score');
+  const time = $('clock');
+  const grip = $('grip');
+  const toast = $('toast');
+  const title = $('title');
+  const end = $('end');
+  const endName = $('end-name');
+  const endLine = $('end-line');
+  const endScore = $('end-score');
+  const endTime = $('end-time');
+  const endBest = $('end-best');
+  const flipBar = $('flip-bar');
+  const flipFill = $('flip-fill');
+
+  const pips = [];
+  for (let i = 0; i < GRIP_MAX; i += 1) {
+    const pip = document.createElement('span');
+    pip.className = 'pip';
+    grip.append(pip);
+    pips.push(pip);
+  }
+
+  const slots = HOTBAR.map((id, index) => {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    slot.dataset.kind = String(id);
+    slot.innerHTML = `<span class="key">${index + 1}</span><span class="swatch"></span>`
+      + `<span class="name">${BLOCK[id].name}</span><span class="count">0</span>`;
+    slot.querySelector('.swatch').style.background = `#${BLOCK[id].color.toString(16).padStart(6, '0')}`;
+    $('hotbar').append(slot);
+    return { element: slot, count: slot.querySelector('.count'), value: -1 };
+  });
+
+  let lastGlimmers = -1;
+  let lastTotal = -1;
+  let lastScore = -1;
+  let lastClock = '';
+  let lastGrip = -1;
+  let lastSlot = -1;
+  let lastToast = '';
+
+  return {
+    update(game) {
+      const { run } = game;
+      if (run.glimmers !== lastGlimmers) {
+        glimmers.textContent = String(run.glimmers);
+        lastGlimmers = run.glimmers;
+      }
+      if (run.total !== lastTotal) {
+        total.textContent = String(run.total);
+        lastTotal = run.total;
+      }
+      if (run.score !== lastScore) {
+        score.textContent = String(run.score);
+        lastScore = run.score;
+      }
+      const shown = clock(run.time);
+      if (shown !== lastClock) {
+        time.textContent = shown;
+        lastClock = shown;
+      }
+      if (run.grip !== lastGrip) {
+        pips.forEach((pip, i) => pip.classList.toggle('spent', i >= run.grip));
+        grip.classList.toggle('low', run.grip <= 1);
+        lastGrip = run.grip;
+      }
+      if (run.slot !== lastSlot) {
+        slots.forEach((slot, i) => slot.element.classList.toggle('active', i === run.slot));
+        lastSlot = run.slot;
+      }
+      slots.forEach((slot, i) => {
+        const value = run.stock[HOTBAR[i]] ?? 0;
+        if (value !== slot.value) {
+          slot.count.textContent = String(value);
+          slot.element.classList.toggle('empty', value === 0);
+          slot.value = value;
+        }
+      });
+      const text = run.message;
+      if (text !== lastToast) {
+        toast.textContent = text;
+        toast.classList.toggle('shown', text !== '');
+        lastToast = text;
+      }
+      if (game.flip.cooldown > 0) {
+        flipBar.classList.add('shown');
+        flipFill.style.transform = `scaleX(${1 - game.flip.cooldown / 1.2})`;
+      } else {
+        flipBar.classList.remove('shown');
+      }
+    },
+
+    showTitle(visible) {
+      title.classList.toggle('hidden', !visible);
+    },
+
+    showEnd(mode) {
+      end.classList.toggle('hidden', mode !== MODE.WON && mode !== MODE.LOST);
+    },
+
+    fillEnd(game) {
+      const won = game.run.mode === MODE.WON;
+      endName.textContent = won ? 'The dark lets go' : 'The grip fails';
+      endLine.textContent = won
+        ? `${game.run.glimmers} glimmers carried out of ${game.run.total}. The islands can rest.`
+        : `You fell ${game.run.falls} ${game.run.falls === 1 ? 'time' : 'times'} and the void kept you.`;
+      endScore.textContent = String(game.run.score);
+      endTime.textContent = clock(game.run.time);
+      endBest.textContent = game.run.best > 0 ? clock(game.run.best) : '—';
+    },
+
+    toast(text) {
+      lastToast = text;
+      toast.textContent = text;
+      toast.classList.add('shown');
+    },
+  };
+}
