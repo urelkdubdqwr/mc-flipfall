@@ -1,6 +1,6 @@
 // Boot and the one loop: the mouse turns the view, input becomes a fixed-step simulation, the HUD reads
 // the run and the renderer paints it. Title, play, paused, won and lost are all just run modes here.
-import { BLOCK, GLIMMER, STEP } from './config.js';
+import { BLOCK, GLIMMER, GLIMMER_SCORE, STEP } from './config.js';
 import { MODE, createGame, flipGravity, resetRun, stepGame } from './game.js';
 import { createHud } from './hud.js';
 import { createInput } from './input.js';
@@ -54,37 +54,61 @@ let pendingPlaces = 0;
 let shownEnd = null;
 let ready = false;
 const controls = { forward: 0, strafe: 0, jump: false, digging: false, places: 0 };
+const IDLE = { forward: 0, strafe: 0, jump: false, digging: false, places: 0 };
 
-/** Deterministic scenes behind the `?shot=` queries in shots.json, for the hand-in screenshots. */
-function setupShot() {
-  if (shot !== 'start' && shot !== 'play' && shot !== 'end') return;
-  if (shot !== 'start') {
-    resetRun(game);
-    hud.showTitle(false);
-  } else {
-    // Title scene: stand back and look up so both islands are in frame behind the title.
-    game.player.pos = { x: 24.5, y: 21.05, z: 35.5 };
-    game.player.yaw = 0;
-    game.player.pitch = 0.55;
-  }
-  if (shot === 'play') {
-    // Stand a few paces off the floor anchor, crosshair on the crystal, with one glimmer already carried.
-    game.player.pos = { x: 24.5, y: 21.05, z: 29.5 };
-    game.player.yaw = 0;
-    game.player.pitch = -0.22;
-    for (let y = 0; y < game.world.height && game.run.glimmers < 1; y += 1) {
-      for (let z = 0; z < game.world.depth && game.run.glimmers < 1; z += 1) {
-        for (let x = 0; x < game.world.width && game.run.glimmers < 1; x += 1) {
-          if (game.world.get(x, y, z) === GLIMMER) breakBlock(game, { x, y, z });
-        }
+// Shot scenes are staged once and then held still: the renderer keeps animating, the simulation does
+// not, so a capture taken at any moment shows exactly the scene shots.json asked for.
+const SHOT_SCENES = new Set(['start', 'play', 'end']);
+const stillShot = SHOT_SCENES.has(shot);
+
+/** Break the first glimmer the world holds, so the play still shows goal progress and its score. */
+function collectFirstGlimmer() {
+  const { world, run } = game;
+  for (let y = 0; y < world.height; y += 1) {
+    for (let z = 0; z < world.depth; z += 1) {
+      for (let x = 0; x < world.width; x += 1) {
+        if (world.get(x, y, z) !== GLIMMER) continue;
+        breakBlock(game, { x, y, z });
+        if (run.glimmers > 0) return;
       }
     }
   }
+}
+
+/** Deterministic scenes behind the `?shot=` queries in shots.json, for the hand-in screenshots. */
+function setupShot() {
+  if (!stillShot) return;
+  hud.showTitle(shot === 'start');
+  if (shot === 'start') {
+    // Title scene: sit in the gap between the islands and look across it, so the shelf frames the
+    // title from below and the inverted island hangs above it.
+    game.player.pos = { x: 24.5, y: 32, z: 46 };
+    game.player.yaw = 0;
+    game.player.pitch = 0;
+    return;
+  }
+  resetRun(game);
+  if (shot === 'play') {
+    // Mid-flip: carry one glimmer, strike the floor anchor, then hold the player in the air between the
+    // two islands with the flip cooldown and its message still live.
+    collectFirstGlimmer();
+    game.player.pos = { x: 24.5, y: 21.05, z: 30.5 };
+    game.player.yaw = 0;
+    flipGravity(game);
+    for (let i = 0; i < 42; i += 1) stepGame(game, IDLE, STEP);
+    // Hold the still in the middle of the gap, where both anchors and both crusts are in frame.
+    game.player.pos = { x: 24.5, y: 32, z: 41.5 };
+    game.player.yaw = 0;
+    game.player.pitch = 0;
+    game.run.time = 78;
+  }
   if (shot === 'end') {
-    game.run.glimmers = game.run.total;
-    game.run.time = 96;
-    game.run.score = 1180;
-    game.run.mode = MODE.WON;
+    const { run } = game;
+    run.glimmers = run.total;
+    run.time = 96;
+    run.best = 96;
+    run.score = run.total * GLIMMER_SCORE + Math.max(0, 400 - Math.floor(run.time) * 2);
+    run.mode = MODE.WON;
     hud.fillEnd(game);
     hud.showEnd(MODE.WON);
   }
@@ -115,12 +139,14 @@ function frame(now) {
   controls.jump = game.run.mode === MODE.PLAY ? move.jump : false;
   controls.digging = game.run.mode === MODE.PLAY ? input.digging : false;
 
-  accumulator = Math.min(accumulator + dt, 0.5);
-  while (accumulator >= STEP) {
-    controls.places = pendingPlaces;
-    pendingPlaces = 0;
-    stepGame(game, controls, STEP);
-    accumulator -= STEP;
+  if (!stillShot) {
+    accumulator = Math.min(accumulator + dt, 0.5);
+    while (accumulator >= STEP) {
+      controls.places = pendingPlaces;
+      pendingPlaces = 0;
+      stepGame(game, controls, STEP);
+      accumulator -= STEP;
+    }
   }
 
   hud.update(game);
@@ -142,8 +168,7 @@ function frame(now) {
 }
 
 window.__flipfall = {
-  game, renderer, hud, input, ready: false, shot,
+  game, renderer, hud, input, ready: false, shot, staged: stillShot,
   flip: () => flipGravity(game),
 };
-if (shot === 'start') hud.showTitle(true);
 requestAnimationFrame(frame);
