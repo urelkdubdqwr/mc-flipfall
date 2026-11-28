@@ -88,20 +88,28 @@ function setupShot() {
   }
   resetRun(game);
   if (shot === 'play') {
-    // Mid-flip: carry one glimmer, strike the floor anchor, then hold the player in the air between the
-    // two islands with the flip cooldown and its message still live.
+    // Mid-flip: carry one glimmer, strike the floor anchor, then hold the player in the air under the
+    // inverted island, falling up at it, with the flip cooldown and its message still live.
     collectFirstGlimmer();
     game.player.pos = { x: 24.5, y: 21.05, z: 30.5 };
     game.player.yaw = 0;
     flipGravity(game);
     for (let i = 0; i < 42; i += 1) stepGame(game, IDLE, STEP);
-    // Hold the still in the middle of the gap, where both anchors and both crusts are in frame.
-    game.player.pos = { x: 24.5, y: 32, z: 41.5 };
-    game.player.yaw = 0;
-    game.player.pitch = 0;
+    // Hold the still just under the ceiling crust, tilted into the throat: the hanging island fills
+    // the bottom of the frame with the opposite island's underside above it, and the ceiling anchor,
+    // its shaft and the glimmer veins at (29..34, 44, 15..20) all sit in the shot.
+    game.player.pos = { x: 27, y: 39.4, z: 37.5 };
+    game.player.yaw = -0.3;
+    game.player.pitch = 0.03;
+    game.target = null;
     game.run.time = 78;
   }
   if (shot === 'end') {
+    // The card reads best over the throat, not a flat patch of crust: stand back on the shelf and
+    // look across the gap, so both islands and the anchor's shaft frame the tally.
+    game.player.pos = { x: 28.5, y: 21.05, z: 40 };
+    game.player.yaw = 0.35;
+    game.player.pitch = 0.12;
     const { run } = game;
     run.glimmers = run.total;
     run.time = 96;
