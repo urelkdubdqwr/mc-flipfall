@@ -1,3 +1,6 @@
+// Flipfall's hand-in program: gathers the game and its stills and writes the dossier the judge
+// reads. Run it from this directory; MAKEFUN_OUTPUT_DIR picks where the package lands.
+//
 // A working make-minecraft-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -40,3 +43,5 @@ writeFileSync(
     game_path_max_bytes: 1000,
   }),
 );
+
+console.log(`Flipfall packed and checked: game, screenshots and dossier.json are in ${out}.`);
