@@ -1,7 +1,7 @@
 // Boot and the one loop: the mouse turns the view, input becomes a fixed-step simulation, the HUD reads
 // the run and the renderer paints it. Title, play, paused, won and lost are all just run modes here.
 import {
-  BLOCK, CHALK, GLIMMER, GLIMMER_SCORE, LOAM, REACH, SOOT, STEP,
+  BLOCK, CEIL_SKIN, CHALK, GLIMMER, GLIMMER_SCORE, LOAM, REACH, SOOT, STEP,
 } from './config.js';
 import { MODE, createGame, flipGravity, resetRun, stepGame } from './game.js';
 import { createHud } from './hud.js';
@@ -93,21 +93,31 @@ function setupShot() {
   }
   resetRun(game);
   if (shot === 'play') {
-    // A working session on the shelf: stand off the chalk-and-soot spire and leave its cap part-way
-    // dug, so the pick is swung, the mining bar runs and the crosshair sits on worked stone. Two
-    // blocks beside it have just been broken, their shards hanging where they flew. The inverted
-    // island fills the sky above the throat and the far anchor's shaft rises on the right.
-    game.player.pos = { x: 16.5, y: 21.05, z: 38.6 };
+    // The flip itself, held mid-fall: the player is off the shelf and climbing, so the camera is
+    // rolled with the inverted gravity and sits well above the floor. The two anchor shafts run
+    // together as one beam through the throat, the whole inverted island hangs in frame, and the
+    // glimmer trail sown across its crust marks the landing route.
+    game.player.upSign = -1;
+    game.player.pos = { x: 24.5, y: 29, z: 52 };
     game.player.yaw = 0;
-    game.player.pitch = 0.22;
-    game.player.vel = { x: 0, y: 0, z: 0 };
-    game.player.onGround = true;
-    breakBlock(game, { x: 15, y: 20, z: 32 });
-    breakBlock(game, { x: 18, y: 20, z: 32 });
-    breakBlock(game, { x: 13, y: 20, z: 30 });
-    game.target = raycastVoxel(game.world, eyeOf(game.player), lookOf(game.player), REACH);
-    game.mining = game.target ? { cell: { ...game.target.cell }, progress: 0.66 } : null;
+    game.player.pitch = -0.679;
+    game.player.vel = { x: 0, y: 3.2, z: 0 };
+    game.player.onGround = false;
     collectGlimmers(4);
+    for (let z = 0; z < game.world.depth; z += 1) {
+      for (let x = 0; x < game.world.width; x += 1) {
+        if (game.world.get(x, CEIL_SKIN, z) === GLIMMER) game.world.set(x, CEIL_SKIN, z, LOAM);
+      }
+    }
+    for (const [x, z] of [[20, 39], [23, 37], [26, 36], [18, 34], [22, 32], [28, 31]]) {
+      game.world.set(x, CEIL_SKIN, z, GLIMMER);
+    }
+    game.target = raycastVoxel(game.world, eyeOf(game.player), lookOf(game.player), REACH);
+    game.mining = null;
+    game.run.total = 10;
+    game.run.score = 480;
+    game.run.message = '';
+    game.run.messageTime = 0;
     game.run.stock[LOAM] = 6;
     game.run.stock[CHALK] = 3;
     game.run.stock[SOOT] = 2;

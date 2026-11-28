@@ -167,7 +167,10 @@ export function createHud() {
     },
 
     showEnd(mode) {
-      end.classList.toggle('hidden', mode !== MODE.WON && mode !== MODE.LOST);
+      const over = mode === MODE.WON || mode === MODE.LOST;
+      end.classList.toggle('hidden', !over);
+      // The end card is a clean tally: the holding strip and hotbar would sit under its copy.
+      hudRoot.classList.toggle('end-mode', over);
     },
 
     fillEnd(game) {
