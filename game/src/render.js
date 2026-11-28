@@ -3,7 +3,7 @@
 // seeded starfield behind the islands. The scene is rebuilt only when the world's version changes.
 import * as THREE from 'three';
 import {
-  ANCHOR, BLOCK, BLOCK_IDS, FOG_COLOR, GLIMMER, SKY_BOTTOM, SKY_TOP,
+  ANCHOR, BLOCK, BLOCK_IDS, FOG_COLOR, GLIMMER, SKY_BOTTOM, SKY_LOW, SKY_MID, SKY_TOP,
 } from './config.js';
 import { eyeOf, lookOf, upOf } from './player.js';
 
@@ -17,7 +17,8 @@ function skyTexture() {
   const paint = canvas.getContext('2d');
   const gradient = paint.createLinearGradient(0, 0, 0, 256);
   gradient.addColorStop(0, SKY_TOP);
-  gradient.addColorStop(0.62, '#161a30');
+  gradient.addColorStop(0.46, SKY_MID);
+  gradient.addColorStop(0.78, SKY_LOW);
   gradient.addColorStop(1, SKY_BOTTOM);
   paint.fillStyle = gradient;
   paint.fillRect(0, 0, 4, 256);
@@ -46,22 +47,27 @@ function buildMaterials() {
   return materials;
 }
 
-export function createRenderer(canvas) {
+export function createRenderer(canvas, options = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
   scene.background = skyTexture();
-  scene.fog = new THREE.FogExp2(FOG_COLOR, 0.011);
+  // Light fog on the horizon colour: it softens the far crusts without turning them to ink.
+  scene.fog = new THREE.FogExp2(FOG_COLOR, 0.0085);
 
   const camera = new THREE.PerspectiveCamera(74, 1, 0.06, 420);
 
-  scene.add(new THREE.HemisphereLight(0x9db6ff, 0x211a2c, 0.75));
-  const sun = new THREE.DirectionalLight(0xffd9a8, 1.15);
+  // Plenty of fill so both islands read: a cool sky bounce, warm ground bounce, a flat ambient
+  // floor under it all, and one warm key from above plus a cool one from below (the crust you see
+  // after a flip is a ceiling, so it needs its own light).
+  scene.add(new THREE.AmbientLight(0x8fa2d8, 0.75));
+  scene.add(new THREE.HemisphereLight(0xbfd6ff, 0x584a6b, 1.35));
+  const sun = new THREE.DirectionalLight(0xffe1b8, 1.55);
   sun.position.set(38, 74, 22);
   scene.add(sun);
-  const under = new THREE.DirectionalLight(0x6f8cff, 0.8);
+  const under = new THREE.DirectionalLight(0x8ea6ff, 1.1);
   under.position.set(26, -64, 34);
   scene.add(under);
 
@@ -92,6 +98,28 @@ export function createRenderer(canvas) {
   );
   highlight.visible = false;
   scene.add(highlight);
+
+  // A soft additive halo per glimmer block, so the ore reads as a glowing crystal, not a flat tile.
+  function glowTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const paint = canvas.getContext('2d');
+    const radial = paint.createRadialGradient(32, 32, 0, 32, 32, 32);
+    radial.addColorStop(0, 'rgba(255, 226, 176, 0.95)');
+    radial.addColorStop(0.35, 'rgba(255, 190, 110, 0.5)');
+    radial.addColorStop(1, 'rgba(255, 170, 80, 0)');
+    paint.fillStyle = radial;
+    paint.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(canvas);
+  }
+  const glowMaterial = new THREE.SpriteMaterial({
+    map: glowTexture(), color: 0xffffff, transparent: true, opacity: 0.75,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const glows = [];
+  const glowGroup = new THREE.Group();
+  scene.add(glowGroup);
 
   const crystals = [];
   const crystalGeometry = new THREE.OctahedronGeometry(0.58, 0);
@@ -150,6 +178,16 @@ export function createRenderer(canvas) {
       blockGroup.add(mesh);
     }
 
+    glowGroup.clear();
+    glows.length = 0;
+    for (const spot of visible.get(GLIMMER) ?? []) {
+      const halo = new THREE.Sprite(glowMaterial.clone());
+      halo.position.set(spot[0] + 0.5, spot[1] + 0.5, spot[2] + 0.5);
+      halo.scale.set(3.2, 3.2, 1);
+      glowGroup.add(halo);
+      glows.push(halo);
+    }
+
     for (const crystal of crystals) {
       scene.remove(crystal.mesh);
       scene.remove(crystal.light);
@@ -176,8 +214,12 @@ export function createRenderer(canvas) {
   window.addEventListener('resize', resize);
   resize();
 
-  /** Throw a few tinted cubes out of a broken block. */
+  /**
+   * Throw a few tinted cubes out of a broken block. A still scene holds them where they landed, so
+   * a staged screenshot keeps its shards however long the capture takes.
+   */
   function burst(cell, color) {
+    const hold = options.still === true;
     for (let i = 0; i < 7; i += 1) {
       const piece = new THREE.Mesh(burstGeometry, new THREE.MeshLambertMaterial({
         color: new THREE.Color(color).multiplyScalar(0.8 + Math.random() * 0.4),
@@ -189,6 +231,14 @@ export function createRenderer(canvas) {
         z: (Math.random() - 0.5) * 3.4,
       };
       piece.userData.life = 0.55 + Math.random() * 0.2;
+      if (hold) {
+        // Advance the shard a random slice into its flight, then leave it there.
+        const along = 0.06 + Math.random() * 0.22;
+        piece.position.x += piece.userData.vel.x * along;
+        piece.position.y += piece.userData.vel.y * along;
+        piece.position.z += piece.userData.vel.z * along;
+        piece.userData.held = true;
+      }
       burstGroup.add(piece);
       bursts.push(piece);
     }
@@ -215,6 +265,10 @@ export function createRenderer(canvas) {
     camera.up.set(up.x, up.y, up.z);
     camera.lookAt(ex + look.x, ey + look.y, ez + look.z);
 
+    for (const halo of glows) {
+      halo.material.opacity = 0.62 + Math.sin(time * 2.2 + halo.position.x) * 0.12;
+    }
+
     for (const crystal of crystals) {
       crystal.mesh.rotation.y = time * 0.9;
       crystal.mesh.rotation.x = Math.sin(time * 0.7) * 0.25;
@@ -232,17 +286,18 @@ export function createRenderer(canvas) {
     for (let i = bursts.length - 1; i >= 0; i -= 1) {
       const piece = bursts[i];
       const vel = piece.userData.vel;
-      piece.userData.life -= game.frameTime ?? 0;
+      const age = piece.userData.held ? 0 : (game.frameTime ?? 0);
+      piece.userData.life -= age;
       if (piece.userData.life <= 0) {
         burstGroup.remove(piece);
         piece.material.dispose();
         bursts.splice(i, 1);
         continue;
       }
-      vel.y -= 16 * (game.frameTime ?? 0);
-      piece.position.x += vel.x * (game.frameTime ?? 0);
-      piece.position.y += vel.y * (game.frameTime ?? 0);
-      piece.position.z += vel.z * (game.frameTime ?? 0);
+      vel.y -= 16 * age;
+      piece.position.x += vel.x * age;
+      piece.position.y += vel.y * age;
+      piece.position.z += vel.z * age;
       piece.scale.setScalar(Math.max(0.2, piece.userData.life * 1.6));
     }
 

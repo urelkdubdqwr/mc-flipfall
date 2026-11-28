@@ -12,11 +12,10 @@ const MAX_FRAME = 0.25;
 const params = new URLSearchParams(window.location.search);
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
-const shot = params.get('shot');
-
 const canvas = document.getElementById('game');
 const pauseScreen = document.getElementById('pause');
-const renderer = createRenderer(canvas);
+const shot = params.get('shot');
+const renderer = createRenderer(canvas, { still: shot !== null });
 const hud = createHud();
 const game = createGame(seed);
 

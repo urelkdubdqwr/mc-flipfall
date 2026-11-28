@@ -52,7 +52,11 @@ export const GRIP_MAX = 3;
 export const VOID_LOW = 3;
 export const VOID_HIGH = 61;
 
-export const SKY_TOP = '#0a0d1c';
-export const SKY_BOTTOM = '#241a35';
-export const FOG_COLOR = 0x0b0e1a;
+// A twilight sky: deep indigo overhead washing to a rose horizon, with the fog sitting on that
+// horizon colour so the far crusts fade out instead of going black.
+export const SKY_TOP = '#111a3e';
+export const SKY_MID = '#283364';
+export const SKY_LOW = '#4c4370';
+export const SKY_BOTTOM = '#7b5875';
+export const FOG_COLOR = 0x433a60;
 export const STORAGE_KEY = 'flipfall.best';
