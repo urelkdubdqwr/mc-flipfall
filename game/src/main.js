@@ -60,7 +60,7 @@ const controls = { forward: 0, strafe: 0, jump: false, digging: false, places: 0
 
 // Shot scenes are staged once and then held still: the renderer keeps animating, the simulation does
 // not, so a capture taken at any moment shows exactly the scene shots.json asked for.
-const SHOT_SCENES = new Set(['start', 'play', 'end']);
+const SHOT_SCENES = new Set(['start', 'play', 'build', 'end']);
 const stillShot = SHOT_SCENES.has(shot);
 
 /** Break the first `count` glimmers the world holds, so a still shows real goal progress and score. */
@@ -134,6 +134,37 @@ function setupShot() {
     game.run.stock[SOOT] = 2;
     game.run.slot = 1;
     game.run.time = 78;
+  }
+  if (shot === 'build') {
+    // Under the inverted island, on the crust the flip drops you to, beside a chalk shelf hung off
+    // its underside: the kind of build only standing on the ceiling makes possible.
+    game.player.upSign = -1;
+    game.player.pos = { x: 25, y: CEIL_SKIN - 0.05, z: 36 };
+    game.player.yaw = 0.5;
+    game.player.pitch = 0.18;
+    game.player.vel = { x: 0, y: 0, z: 0 };
+    game.player.onGround = true;
+    // A two-deep deck out from the crust, tied back up to it by a short sill.
+    const placed = [
+      [19, 42, 29], [20, 42, 29], [21, 42, 29], [22, 42, 29], [23, 42, 29],
+      [19, 42, 30], [20, 42, 30], [21, 42, 30], [22, 42, 30], [23, 42, 30],
+      [20, 43, 29], [21, 43, 29], [22, 43, 29],
+    ];
+    for (const [x, y, z] of placed) {
+      if (game.world.get(x, y, z) === AIR) game.world.set(x, y, z, CHALK);
+    }
+    game.target = raycastVoxel(game.world, eyeOf(game.player), lookOf(game.player), REACH);
+    game.mining = null;
+    const { run } = game;
+    run.stock[LOAM] = 4;
+    run.stock[CHALK] = 2;
+    run.stock[SOOT] = 1;
+    run.slot = 1;
+    run.glimmers = 4;
+    run.score = 360;
+    run.time = 71;
+    run.message = '';
+    run.messageTime = 0;
   }
   if (shot === 'end') {
     // The card reads best over the throat, not a flat patch of crust: stand back on the shelf and
