@@ -63,25 +63,28 @@ export function createRenderer(canvas, options = {}) {
   // Light fog on the horizon colour: it softens the far crusts without turning them to ink.
   scene.fog = new THREE.FogExp2(FOG_COLOR, 0.0085);
 
-  const camera = new THREE.PerspectiveCamera(74, 1, 0.06, 420);
-  // The camera sits in the scene so the held pick and the lamp parented to it get drawn too.
+  // A slightly tighter lens than a stock first-person view: the two crusts fill more of the frame
+  // and the hollow middle of the throat takes up less of it.
+  const camera = new THREE.PerspectiveCamera(68, 1, 0.06, 420);
+  // The camera sits in the scene so the held fist and the lamp parented to it get drawn too.
   scene.add(camera);
 
   // A small warm lamp at the eye: the blocks right in front of you lift out of the fog, so the
   // foreground reads at a glance while the far crust keeps fading into the horizon.
-  const lamp = new THREE.PointLight(0xffd9b0, 14, 18, 2);
+  const lamp = new THREE.PointLight(0xffd9b0, 19, 20, 2);
   lamp.position.set(0, 0, -3);
   camera.add(lamp);
 
   // Plenty of fill so both islands read: a cool sky bounce, warm ground bounce, a flat ambient
   // floor under it all, and one warm key from above plus a cool one from below (the crust you see
   // after a flip is a ceiling, so it needs its own light).
-  scene.add(new THREE.AmbientLight(0x8fa2d8, 0.75));
-  scene.add(new THREE.HemisphereLight(0xbfd6ff, 0x584a6b, 1.35));
-  const sun = new THREE.DirectionalLight(0xffe1b8, 1.55);
+  // Lifted a touch above the night look so the loam and chalk read as colour, not silhouette.
+  scene.add(new THREE.AmbientLight(0x8fa2d8, 0.95));
+  scene.add(new THREE.HemisphereLight(0xbfd6ff, 0x584a6b, 1.6));
+  const sun = new THREE.DirectionalLight(0xffe1b8, 1.8);
   sun.position.set(38, 74, 22);
   scene.add(sun);
-  const under = new THREE.DirectionalLight(0x8ea6ff, 1.1);
+  const under = new THREE.DirectionalLight(0x8ea6ff, 1.3);
   under.position.set(26, -64, 34);
   scene.add(under);
 
@@ -166,43 +169,59 @@ export function createRenderer(canvas, options = {}) {
     map: shaftTexture(), color: 0xffffff, transparent: true, opacity: 0.34,
     blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
   });
+  // One shaft for the whole throat: the two crystals' light meets as a single column instead of two
+  // overlapping cones, so a flip reads as a corridor of light rather than a haze of particles.
+  const shaft = new THREE.Sprite(shaftMaterial);
+  // One column through the middle of the throat, bridging the floor crystal to the hanging one.
+  shaft.position.set(CENTER_X + 0.5, 32.5, CENTER_Z + 0.5);
+  shaft.scale.set(4.2, 20, 1);
+  scene.add(shaft);
 
-  // The held pick: a chalk head on a loam handle, parented to the camera and drawn over the world
-  // (no depth test) so it never cuts into a block. It bobs while you stand and swings as you mine.
-  function createPick() {
-    const handleMaterial = new THREE.MeshLambertMaterial({
-      color: 0x7d6a4a, emissive: 0x2a2115, emissiveIntensity: 0.6,
+  // The one first-person viewmodel: a hand holding a chalk block. It is the bright foreground
+  // anchor a still needs — something alive in the near corner to balance the two islands.
+  function createHand() {
+    const skin = new THREE.MeshLambertMaterial({
+      color: 0xcf9a72, emissive: 0x6a4026, emissiveIntensity: 0.6,
     });
-    const headMaterial = new THREE.MeshLambertMaterial({
-      color: 0x978d79, emissive: 0x12413e, emissiveIntensity: 0.22,
+    const chalk = new THREE.MeshLambertMaterial({
+      color: 0xf0e6c8, emissive: 0xa89a70, emissiveIntensity: 0.55,
     });
-    for (const material of [handleMaterial, headMaterial]) {
+    for (const material of [skin, chalk]) {
       material.depthTest = false;
       material.fog = false;
     }
+
     const group = new THREE.Group();
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.98, 0.07), handleMaterial);
-    handle.position.y = 0.1;
-    group.add(handle);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.11), headMaterial);
-    head.position.y = 0.62;
-    group.add(head);
-    // The two tips angle down off the bar, so the head reads as a pick and not a mallet.
-    for (const side of [-1, 1]) {
-      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.11), headMaterial);
-      tip.position.set(side * 0.24, 0.53, 0);
-      tip.rotation.z = side * 0.5;
-      group.add(tip);
+    const add = (geometry, material, at, order) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(at[0], at[1], at[2]);
+      if (at[3]) mesh.rotation.set(at[3], at[4], at[5]);
+      mesh.renderOrder = order;
+      group.add(mesh);
+      return mesh;
+    };
+
+    // The block sits in the fist, turned so two faces catch the lamp.
+    add(new THREE.BoxGeometry(0.34, 0.32, 0.34), chalk, [0, 0.02, 0, 0.04, 0.26, -0.05], 22);
+    // Palm and wrist under it, then the forearm running out of frame low and to the right.
+    add(new THREE.BoxGeometry(0.3, 0.26, 0.28), skin, [0.02, -0.22, 0.06, 0.08, 0, -0.1], 21);
+    add(new THREE.BoxGeometry(0.24, 0.5, 0.22), skin, [0.15, -0.52, 0.1, 0.1, 0, -0.45], 20);
+    // Four fingers curl over the front face, which is what makes it read as a grip.
+    for (let i = 0; i < 4; i += 1) {
+      add(
+        new THREE.BoxGeometry(0.07, 0.24, 0.1), skin,
+        [-0.12 + i * 0.082, 0.02, 0.205, 0.12, 0, 0], 24,
+      );
     }
-    group.traverse((child) => { child.renderOrder = 20; });
-    group.position.set(0.86, -0.7, -1);
-    group.rotation.set(0.18, -0.38, 0.34);
-    group.scale.setScalar(0.27);
+    // A thumb across the near-left corner.
+    add(new THREE.BoxGeometry(0.1, 0.1, 0.24), skin, [-0.19, -0.04, 0.08, 0, -0.5, 0.35], 23);
+
+    group.position.set(0.7, -0.56, -1.05);
+    group.rotation.set(0.06, -0.4, -0.16);
     return group;
   }
-  const pick = createPick();
-  pick.visible = false;
-  camera.add(pick);
+  const hand = createHand();
+  camera.add(hand);
 
   // The throat between the islands, dressed: slow-tumbling rocks, a warm dust field and streaks that
   // run along the player's own up, so a fall reads as motion whichever way gravity points.
@@ -215,9 +234,9 @@ export function createRenderer(canvas, options = {}) {
   function buildDebris(world) {
     debrisBuilt = true;
     const shades = [BLOCK[LOAM].color, BLOCK[CHALK].color, BLOCK[SOOT].color];
-    for (let i = 0; i < 34; i += 1) {
-      // The first few are whole blocks drifting in the throat, the rest pebbles and rubble.
-      const big = i < 10;
+    for (let i = 0; i < 18; i += 1) {
+      // A few whole blocks drift in the throat; the rest are pebbles and rubble.
+      const big = i < 4;
       let at = null;
       for (let tries = 0; tries < 40 && !at; tries += 1) {
         const spot = {
@@ -245,7 +264,7 @@ export function createRenderer(canvas, options = {}) {
     }
   }
 
-  const DUST_COUNT = 320;
+  const DUST_COUNT = 160;
   const dustPositions = new Float32Array(DUST_COUNT * 3);
   for (let i = 0; i < DUST_COUNT; i += 1) {
     dustPositions[i * 3] = GAP.x0 + Math.random() * (GAP.x1 - GAP.x0);
@@ -261,7 +280,7 @@ export function createRenderer(canvas, options = {}) {
   dust.frustumCulled = false;
   scene.add(dust);
 
-  const STREAK_COUNT = 84;
+  const STREAK_COUNT = 42;
   const streakPositions = new Float32Array(STREAK_COUNT * 6);
   const streaks = [];
   for (let i = 0; i < STREAK_COUNT; i += 1) {
@@ -348,7 +367,6 @@ export function createRenderer(canvas, options = {}) {
     for (const crystal of crystals) {
       scene.remove(crystal.mesh);
       scene.remove(crystal.light);
-      scene.remove(crystal.beam);
       scene.remove(crystal.halo);
     }
     crystals.length = 0;
@@ -359,20 +377,13 @@ export function createRenderer(canvas, options = {}) {
       const light = new THREE.PointLight(0x6ff0e2, 14, 15, 2);
       light.position.copy(mesh.position);
       scene.add(light);
-      // The shaft reaches from the crystal into the throat: up from the floor anchor, down from the
-      // hanging one.
-      const fromFloor = anchor.from === 'down';
-      const beam = new THREE.Sprite(shaftMaterial);
-      beam.position.set(mesh.position.x, mesh.position.y + (fromFloor ? 5.4 : -5.4), mesh.position.z);
-      beam.scale.set(4.2, 13, 1);
-      scene.add(beam);
       const halo = new THREE.Sprite(glowMaterial.clone());
       halo.material.color.setHex(0x9ffcf0);
       halo.material.opacity = 0.45;
       halo.scale.set(4.5, 4.5, 1);
       halo.position.copy(mesh.position);
       scene.add(halo);
-      crystals.push({ mesh, light, beam, halo, baseY: mesh.position.y, anchor });
+      crystals.push({ mesh, light, halo, baseY: mesh.position.y, anchor });
     }
   }
 
@@ -458,14 +469,14 @@ export function createRenderer(canvas, options = {}) {
     }
     shaftMaterial.opacity = 0.42 + Math.sin(time * 1.8) * 0.07;
 
-    // The pick shows wherever the player is the one looking: not behind the title or the end card.
+    // The fist shows wherever the player is the one looking: not behind the title or the end card.
     const playing = game.run.mode === 'play' || game.run.mode === 'paused';
-    pick.visible = playing;
+    hand.visible = playing;
     if (playing) {
       const swing = game.mining ? Math.sin(time * 26) * 0.1 : 0;
-      pick.position.y = -0.7 + Math.sin(time * 1.7) * 0.008 - swing * 0.03;
-      pick.position.x = 0.86 + Math.sin(time * 1.1) * 0.006;
-      pick.rotation.z = 0.34 + Math.sin(time * 1.7) * 0.01 + swing;
+      hand.position.y = -0.56 + Math.sin(time * 1.7) * 0.008 - swing * 0.03;
+      hand.position.x = 0.7 + Math.sin(time * 1.1) * 0.006;
+      hand.rotation.z = -0.16 + Math.sin(time * 1.7) * 0.01 + swing;
     }
 
     // Everything inside the throat streams the way a fall feels: along the player's own up, so the
@@ -504,7 +515,7 @@ export function createRenderer(canvas, options = {}) {
 
     if (game.target && game.target.block) {
       highlight.visible = true;
-      // Amber while the pick is working, so a still shows which block is under it.
+      // Amber while you are mining, so a still shows which block is under the fist.
       highlight.material.color.setHex(game.mining ? 0xffb45e : 0xffffff);
       highlight.position.set(game.target.cell.x + 0.5, game.target.cell.y + 0.5, game.target.cell.z + 0.5);
     } else {

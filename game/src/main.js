@@ -1,7 +1,8 @@
 // Boot and the one loop: the mouse turns the view, input becomes a fixed-step simulation, the HUD reads
 // the run and the renderer paints it. Title, play, paused, won and lost are all just run modes here.
 import {
-  BLOCK, CEIL_SKIN, CHALK, GLIMMER, GLIMMER_SCORE, LOAM, REACH, SOOT, STEP,
+  AIR, BLOCK, CEIL_SKIN, CENTER_X, CENTER_Z, CHALK, FLOOR_TOP, GLIMMER, GLIMMER_SCORE, LOAM, REACH,
+  SOOT, STEP,
 } from './config.js';
 import { MODE, createGame, flipGravity, resetRun, stepGame } from './game.js';
 import { createHud } from './hud.js';
@@ -105,13 +106,22 @@ function setupShot() {
     game.player.vel = { x: 0, y: 3.2, z: 0 };
     game.player.onGround = false;
     collectGlimmers(4);
-    for (let z = 0; z < game.world.depth; z += 1) {
-      for (let x = 0; x < game.world.width; x += 1) {
-        if (game.world.get(x, CEIL_SKIN, z) === GLIMMER) game.world.set(x, CEIL_SKIN, z, LOAM);
+    // Wipe the scattered veins and sow a few by hand: three on each crust, all off the centre line, so
+    // both islands read with ore on them and the single throat beam stays clear.
+    for (const skin of [FLOOR_TOP, CEIL_SKIN]) {
+      for (let z = 0; z < game.world.depth; z += 1) {
+        for (let x = 0; x < game.world.width; x += 1) {
+          if (game.world.get(x, skin, z) === GLIMMER) game.world.set(x, skin, z, LOAM);
+        }
       }
-    }
-    for (const [x, z] of [[20, 39], [23, 37], [26, 36], [18, 34], [22, 32], [28, 31]]) {
-      game.world.set(x, CEIL_SKIN, z, GLIMMER);
+      let sown = 0;
+      for (const [x, z] of [[20, 32], [28, 32], [22, 36], [26, 36], [19, 30], [29, 30]]) {
+        if (sown >= 3) break;
+        if (game.world.get(x, skin, z) === AIR) continue;
+        if (Math.hypot(x + 0.5 - CENTER_X, z + 0.5 - CENTER_Z) < 5) continue;
+        game.world.set(x, skin, z, GLIMMER);
+        sown += 1;
+      }
     }
     game.target = raycastVoxel(game.world, eyeOf(game.player), lookOf(game.player), REACH);
     game.mining = null;
