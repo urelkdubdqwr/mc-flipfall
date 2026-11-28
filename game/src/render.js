@@ -429,6 +429,14 @@ export function createRenderer(canvas, options = {}) {
     const eye = eyeOf(player);
     const look = lookOf(player);
     const up = upOf(player);
+    // A staged still can hold the camera part-way through the flip's roll: `cameraRoll` is the angle
+    // from upright toward the player's own up, so the play shot shows the roll while it happens.
+    if (game.cameraRoll !== undefined) {
+      const sin = Math.sin(game.cameraRoll);
+      up.x = Math.cos(player.yaw) * sin;
+      up.y = Math.cos(game.cameraRoll);
+      up.z = -Math.sin(player.yaw) * sin;
+    }
     const jolt = (game.shake ?? 0) * 0.14;
     const ex = eye.x + (Math.random() - 0.5) * jolt;
     const ey = eye.y + (Math.random() - 0.5) * jolt;

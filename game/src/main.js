@@ -93,14 +93,15 @@ function setupShot() {
   }
   resetRun(game);
   if (shot === 'play') {
-    // The flip itself, held mid-fall: the player is off the shelf and climbing, so the camera is
-    // rolled with the inverted gravity and sits well above the floor. The two anchor shafts run
-    // together as one beam through the throat, the whole inverted island hangs in frame, and the
-    // glimmer trail sown across its crust marks the landing route.
+    // The flip itself, held mid-fall: the player is off the shelf and climbing, and the camera is
+    // part-way through the roll, so the view tilts while both islands stay in frame — the shelf you
+    // left low in the picture, the inverted island above it. The two anchor shafts run together as
+    // one beam through the throat, with the drifting blocks between them.
     game.player.upSign = -1;
-    game.player.pos = { x: 24.5, y: 29, z: 52 };
+    game.player.pos = { x: 24.5, y: 32.6, z: 70 };
     game.player.yaw = 0;
-    game.player.pitch = -0.679;
+    game.player.pitch = -0.0434;
+    game.cameraRoll = 0.62;
     game.player.vel = { x: 0, y: 3.2, z: 0 };
     game.player.onGround = false;
     collectGlimmers(4);
