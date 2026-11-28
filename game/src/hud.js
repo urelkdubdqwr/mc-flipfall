@@ -28,6 +28,14 @@ export function createHud() {
   const goalFill = $('goal-fill');
   const goalText = $('goal-text');
   const anchorHint = $('anchor-hint');
+  const hudRoot = $('hud');
+  const gravity = $('gravity');
+  const gravityText = $('gravity-text');
+  const heldSwatch = $('held-swatch');
+  const heldName = $('held-name');
+  const heldCount = $('held-count');
+  const mineBar = $('mine-bar');
+  const mineFill = $('mine-fill');
 
   const pips = [];
   for (let i = 0; i < GRIP_MAX; i += 1) {
@@ -57,6 +65,10 @@ export function createHud() {
   let lastToast = '';
   let lastGoal = '';
   let lastAnchor = false;
+  let lastInverted = null;
+  let lastHeld = -1;
+  let lastHeldCount = -1;
+  let lastMining = null;
 
   return {
     update(game) {
@@ -107,6 +119,29 @@ export function createHud() {
           ? 'All glimmers carried out'
           : `Carry every glimmer out · ${remaining} left`;
       if (goalWord !== goalText.textContent) goalText.textContent = goalWord;
+      const inverted = game.player.upSign === -1;
+      if (inverted !== lastInverted) {
+        gravity.classList.toggle('inverted', inverted);
+        gravityText.textContent = inverted ? 'Inverted' : 'Normal';
+        lastInverted = inverted;
+      }
+      const held = HOTBAR[run.slot] ?? HOTBAR[0];
+      if (held !== lastHeld) {
+        heldSwatch.style.background = `#${BLOCK[held].color.toString(16).padStart(6, '0')}`;
+        heldName.firstChild.textContent = BLOCK[held].name;
+        lastHeld = held;
+      }
+      const heldValue = run.stock[held] ?? 0;
+      if (heldValue !== lastHeldCount) {
+        heldCount.textContent = `×${heldValue}`;
+        lastHeldCount = heldValue;
+      }
+      const progress = game.mining ? Math.min(1, game.mining.progress) : 0;
+      if (progress !== lastMining) {
+        mineBar.classList.toggle('shown', progress > 0);
+        mineFill.style.width = `${Math.round(progress * 100)}%`;
+        lastMining = progress;
+      }
       const nearAnchor = run.mode === MODE.PLAY && game.target?.block === ANCHOR;
       if (nearAnchor !== lastAnchor) {
         anchorHint.classList.toggle('shown', nearAnchor);
@@ -128,6 +163,7 @@ export function createHud() {
 
     showTitle(visible) {
       title.classList.toggle('hidden', !visible);
+      hudRoot.classList.toggle('title-mode', visible);
     },
 
     showEnd(mode) {

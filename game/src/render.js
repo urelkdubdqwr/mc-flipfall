@@ -496,6 +496,8 @@ export function createRenderer(canvas, options = {}) {
 
     if (game.target && game.target.block) {
       highlight.visible = true;
+      // Amber while the pick is working, so a still shows which block is under it.
+      highlight.material.color.setHex(game.mining ? 0xffb45e : 0xffffff);
       highlight.position.set(game.target.cell.x + 0.5, game.target.cell.y + 0.5, game.target.cell.z + 0.5);
     } else {
       highlight.visible = false;

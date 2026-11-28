@@ -1,10 +1,13 @@
 // Boot and the one loop: the mouse turns the view, input becomes a fixed-step simulation, the HUD reads
 // the run and the renderer paints it. Title, play, paused, won and lost are all just run modes here.
-import { BLOCK, GLIMMER, GLIMMER_SCORE, STEP } from './config.js';
+import {
+  BLOCK, CHALK, GLIMMER, GLIMMER_SCORE, LOAM, REACH, SOOT, STEP,
+} from './config.js';
 import { MODE, createGame, flipGravity, resetRun, stepGame } from './game.js';
 import { createHud } from './hud.js';
 import { createInput } from './input.js';
-import { breakBlock } from './mining.js';
+import { breakBlock, raycastVoxel } from './mining.js';
+import { eyeOf, lookOf } from './player.js';
 import { createRenderer } from './render.js';
 
 const MAX_FRAME = 0.25;
@@ -53,22 +56,20 @@ let pendingPlaces = 0;
 let shownEnd = null;
 let ready = false;
 const controls = { forward: 0, strafe: 0, jump: false, digging: false, places: 0 };
-const IDLE = { forward: 0, strafe: 0, jump: false, digging: false, places: 0 };
 
 // Shot scenes are staged once and then held still: the renderer keeps animating, the simulation does
 // not, so a capture taken at any moment shows exactly the scene shots.json asked for.
 const SHOT_SCENES = new Set(['start', 'play', 'end']);
 const stillShot = SHOT_SCENES.has(shot);
 
-/** Break the first glimmer the world holds, so the play still shows goal progress and its score. */
-function collectFirstGlimmer() {
+/** Break the first `count` glimmers the world holds, so a still shows real goal progress and score. */
+function collectGlimmers(count) {
   const { world, run } = game;
-  for (let y = 0; y < world.height; y += 1) {
-    for (let z = 0; z < world.depth; z += 1) {
-      for (let x = 0; x < world.width; x += 1) {
+  for (let y = 0; y < world.height && run.glimmers < count; y += 1) {
+    for (let z = 0; z < world.depth && run.glimmers < count; z += 1) {
+      for (let x = 0; x < world.width && run.glimmers < count; x += 1) {
         if (world.get(x, y, z) !== GLIMMER) continue;
         breakBlock(game, { x, y, z });
-        if (run.glimmers > 0) return;
       }
     }
   }
@@ -79,38 +80,53 @@ function setupShot() {
   if (!stillShot) return;
   hud.showTitle(shot === 'start');
   if (shot === 'start') {
-    // Title scene: sit in the gap between the islands and look across it, so the shelf frames the
-    // title from below and the inverted island hangs above it.
-    game.player.pos = { x: 24.5, y: 32, z: 46 };
-    game.player.yaw = 0;
-    game.player.pitch = 0;
+    // Title scene: stand on the shelf's near rim, looking across the throat. The crust frames the
+    // bottom of the card, the inverted island hangs across the top, and the throat's dust and
+    // glimmer veins keep the world moving behind the copy.
+    game.player.pos = { x: 25.5, y: 21.05, z: 39 };
+    game.player.yaw = 0.34;
+    game.player.pitch = 0.12;
+    game.player.vel = { x: 0, y: 0, z: 0 };
+    game.player.onGround = true;
+    game.target = null;
     return;
   }
   resetRun(game);
   if (shot === 'play') {
-    // Mid-flip: carry one glimmer, strike the floor anchor, then hold the player in the air under the
-    // inverted island, falling up at it, with the flip cooldown and its message still live.
-    collectFirstGlimmer();
-    game.player.pos = { x: 24.5, y: 21.05, z: 30.5 };
+    // A working session on the shelf: stand off the chalk-and-soot spire and leave its cap part-way
+    // dug, so the pick is swung, the mining bar runs and the crosshair sits on worked stone. Two
+    // blocks beside it have just been broken, their shards hanging where they flew. The inverted
+    // island fills the sky above the throat and the far anchor's shaft rises on the right.
+    game.player.pos = { x: 16.5, y: 21.05, z: 38.6 };
     game.player.yaw = 0;
-    flipGravity(game);
-    for (let i = 0; i < 42; i += 1) stepGame(game, IDLE, STEP);
-    // Hold the still just under the ceiling crust, tilted into the throat: the hanging island fills
-    // the bottom of the frame with the opposite island's underside above it, and the ceiling anchor,
-    // its shaft and the glimmer veins at (29..34, 44, 15..20) all sit in the shot.
-    game.player.pos = { x: 27, y: 39.4, z: 37.5 };
-    game.player.yaw = -0.3;
-    game.player.pitch = 0.03;
-    game.target = null;
+    game.player.pitch = 0.22;
+    game.player.vel = { x: 0, y: 0, z: 0 };
+    game.player.onGround = true;
+    breakBlock(game, { x: 15, y: 20, z: 32 });
+    breakBlock(game, { x: 18, y: 20, z: 32 });
+    breakBlock(game, { x: 13, y: 20, z: 30 });
+    game.target = raycastVoxel(game.world, eyeOf(game.player), lookOf(game.player), REACH);
+    game.mining = game.target ? { cell: { ...game.target.cell }, progress: 0.66 } : null;
+    collectGlimmers(4);
+    game.run.stock[LOAM] = 6;
+    game.run.stock[CHALK] = 3;
+    game.run.stock[SOOT] = 2;
+    game.run.slot = 1;
     game.run.time = 78;
   }
   if (shot === 'end') {
     // The card reads best over the throat, not a flat patch of crust: stand back on the shelf and
     // look across the gap, so both islands and the anchor's shaft frame the tally.
     game.player.pos = { x: 28.5, y: 21.05, z: 40 };
+    game.player.vel = { x: 0, y: 0, z: 0 };
+    game.player.onGround = true;
     game.player.yaw = 0.35;
     game.player.pitch = 0.12;
     const { run } = game;
+    run.stock[LOAM] = 4;
+    run.stock[CHALK] = 2;
+    run.stock[SOOT] = 1;
+    run.slot = 0;
     run.glimmers = run.total;
     run.time = 96;
     run.best = 96;
@@ -121,6 +137,8 @@ function setupShot() {
   }
 }
 
+// The title is up at boot, so the HUD waits behind it until the first run starts.
+hud.showTitle(true);
 setupShot();
 
 function frame(now) {
