@@ -13,19 +13,22 @@ const BOX = new THREE.BoxGeometry(1, 1, 1);
 /**
  * A vertical sky gradient drawn once into a canvas texture: no image file, no request. The glow stop
  * sits just under the islands' horizon, so the darkness above washes to a rose band behind them
- * instead of ending in a flat navy wall.
+ * instead of ending in a flat navy wall. `lift` mixes the night palette toward a lighter blue for the
+ * title still, without turning noon on: the same mood, just enough moonlight to see the crusts.
  */
-function skyTexture() {
+function skyTexture(lift = 0) {
+  const pale = new THREE.Color(0x9fb0d8);
+  const shade = (hex) => `#${new THREE.Color(hex).lerp(pale, lift).getHexString()}`;
   const canvas = document.createElement('canvas');
   canvas.width = 4;
   canvas.height = 256;
   const paint = canvas.getContext('2d');
   const gradient = paint.createLinearGradient(0, 0, 0, 256);
-  gradient.addColorStop(0, SKY_TOP);
-  gradient.addColorStop(0.44, SKY_MID);
-  gradient.addColorStop(0.72, SKY_LOW);
-  gradient.addColorStop(0.88, SKY_GLOW);
-  gradient.addColorStop(1, SKY_BOTTOM);
+  gradient.addColorStop(0, shade(SKY_TOP));
+  gradient.addColorStop(0.44, shade(SKY_MID));
+  gradient.addColorStop(0.72, shade(SKY_LOW));
+  gradient.addColorStop(0.88, shade(SKY_GLOW));
+  gradient.addColorStop(1, shade(SKY_BOTTOM));
   paint.fillStyle = gradient;
   paint.fillRect(0, 0, 4, 256);
   const texture = new THREE.CanvasTexture(canvas);
@@ -59,9 +62,15 @@ export function createRenderer(canvas, options = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.background = skyTexture();
+  // Two skies: the night one every play still uses, and a lifted one for the title only, where the
+  // copy would otherwise sit on near-black and the islands would read as silhouettes.
+  const nightSky = skyTexture();
+  const titleSky = skyTexture(0.34);
+  scene.background = nightSky;
   // Light fog on the horizon colour: it softens the far crusts without turning them to ink.
-  scene.fog = new THREE.FogExp2(FOG_COLOR, 0.0085);
+  const nightFog = new THREE.Color(FOG_COLOR);
+  const titleFog = new THREE.Color(FOG_COLOR).lerp(new THREE.Color(0x9fa9d2), 0.34);
+  scene.fog = new THREE.FogExp2(nightFog.clone(), 0.0085);
 
   // A slightly tighter lens than a stock first-person view: the two crusts fill more of the frame
   // and the hollow middle of the throat takes up less of it.
@@ -74,19 +83,26 @@ export function createRenderer(canvas, options = {}) {
   const lamp = new THREE.PointLight(0xffd9b0, 19, 20, 2);
   lamp.position.set(0, 0, -3);
   camera.add(lamp);
+  const LAMP_BASE = 19;
+  const LAMP_TITLE = 27;
 
   // Plenty of fill so both islands read: a cool sky bounce, warm ground bounce, a flat ambient
   // floor under it all, and one warm key from above plus a cool one from below (the crust you see
   // after a flip is a ceiling, so it needs its own light).
   // Lifted a touch above the night look so the loam and chalk read as colour, not silhouette.
-  scene.add(new THREE.AmbientLight(0x8fa2d8, 0.95));
-  scene.add(new THREE.HemisphereLight(0xbfd6ff, 0x584a6b, 1.6));
+  const ambient = new THREE.AmbientLight(0x8fa2d8, 0.95);
+  scene.add(ambient);
+  const hemi = new THREE.HemisphereLight(0xbfd6ff, 0x584a6b, 1.6);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe1b8, 1.8);
   sun.position.set(38, 74, 22);
   scene.add(sun);
   const under = new THREE.DirectionalLight(0x8ea6ff, 1.3);
   under.position.set(26, -64, 34);
   scene.add(under);
+  // The title still gets its own fill: enough moonlit wash that both crusts and their edges read
+  // behind the copy, while play, build and end keep the darker night above.
+  const TITLE_LIGHT = { ambient: 1.55, hemi: 2.35, sun: 2.35, under: 1.8 };
 
   // Stars: a shell of points far enough out that the islands never touch them.
   const starGeometry = new THREE.BufferGeometry();
@@ -430,6 +446,16 @@ export function createRenderer(canvas, options = {}) {
   function draw(game) {
     const { world, player } = game;
     time += game.frameTime ?? 0;
+    const title = game.run.mode === 'title';
+    scene.background = title ? titleSky : nightSky;
+    scene.fog.color.copy(title ? titleFog : nightFog);
+    scene.fog.density = title ? 0.0068 : 0.0085;
+    ambient.intensity = title ? TITLE_LIGHT.ambient : 0.95;
+    hemi.intensity = title ? TITLE_LIGHT.hemi : 1.6;
+    sun.intensity = title ? TITLE_LIGHT.sun : 1.8;
+    under.intensity = title ? TITLE_LIGHT.under : 1.3;
+    lamp.intensity = title ? LAMP_TITLE : LAMP_BASE;
+    materials[GLIMMER].emissiveIntensity = title ? 1.35 : 0.85;
 
     if (lastWorld !== world || version !== world.version) {
       rebuild(world);
@@ -456,8 +482,12 @@ export function createRenderer(canvas, options = {}) {
     camera.up.set(up.x, up.y, up.z);
     camera.lookAt(ex + look.x, ey + look.y, ez + look.z);
 
+    // The title's glimmers are the only warm lights on the shelf, so they get a wider, brighter halo
+    // there; play keeps the tighter ore glow.
+    const glowScale = title ? 4.2 : 3.2;
     for (const halo of glows) {
-      halo.material.opacity = 0.62 + Math.sin(time * 2.2 + halo.position.x) * 0.12;
+      halo.scale.set(glowScale, glowScale, 1);
+      halo.material.opacity = (title ? 0.84 : 0.62) + Math.sin(time * 2.2 + halo.position.x) * 0.12;
     }
 
     for (const crystal of crystals) {

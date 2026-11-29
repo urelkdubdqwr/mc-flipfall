@@ -90,6 +90,11 @@ function setupShot() {
     game.player.vel = { x: 0, y: 0, z: 0 };
     game.player.onGround = true;
     game.target = null;
+    // Two glimmers on the shelf in front of the lens: warm lights through the title copy, so the
+    // still is not just a dark field with one aqua crystal.
+    for (const [x, z] of [[20, 30], [28, 26]]) {
+      if (game.world.get(x, FLOOR_TOP, z) !== AIR) game.world.set(x, FLOOR_TOP, z, GLIMMER);
+    }
     return;
   }
   resetRun(game);

@@ -104,6 +104,9 @@
     background: radial-gradient(ellipse 74% 64% at 50% 45%, rgba(10, 13, 26, 0.24), rgba(6, 8, 17, 0.66) 58%, rgba(4, 5, 11, 0.9)); }
   .screen.hidden { display: none; }
   .screen .inner { max-width: 640px; padding: 34px 40px; text-align: center; }
+  /* The title still shows the world around the copy: a lighter vignette than the end card, so the
+     islands and glimmers are visible instead of sitting under near-black at the frame edges. */
+  #title { background: radial-gradient(ellipse 80% 72% at 50% 43%, rgba(9, 12, 25, 0.06), rgba(7, 10, 22, 0.27) 60%, rgba(5, 7, 16, 0.5)); }
   h1 { margin: 0; font-size: 78px; letter-spacing: 0.16em; font-weight: 800; line-height: 0.95; text-indent: 0.16em;
     background: linear-gradient(180deg, #ffffff 8%, #c9fff8 38%, var(--aqua) 62%, #3f8f9c 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
