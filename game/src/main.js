@@ -158,6 +158,9 @@ function setupShot() {
     // The whole build still is lit like the title card: the far crust and the deck would otherwise
     // read as near-black silhouettes against the night.
     game.brightStill = true;
+    // A warm rim from under the inverted island, so the crust's underside edge separates from the
+    // sky it is drawn against instead of melting into it. Only this still asks for it.
+    game.rimStill = true;
     game.player.vel = { x: 0, y: 0, z: 0 };
     game.player.onGround = true;
 
@@ -185,6 +188,9 @@ function setupShot() {
     for (const [x, y, z] of placed) {
       if (game.world.get(x, y, z) === AIR) game.world.set(x, y, z, CHALK);
     }
+    // The deck is seen from underneath here, so its lowest course gets a pale edge outline: the
+    // planks then read against the crust instead of dissolving into it.
+    game.deckCells = placed.filter(([, y]) => y === 30);
     game.target = null;
     game.mining = null;
     const { run } = game;

@@ -100,6 +100,14 @@ export function createRenderer(canvas, options = {}) {
   const under = new THREE.DirectionalLight(0x8ea6ff, 1.3);
   under.position.set(26, -64, 34);
   scene.add(under);
+  // A warm rim from underneath the inverted island, switched on only for the build still: the crust's
+  // underside otherwise sinks into the sky it is drawn against and the floating world reads as a
+  // smudge. Because it comes from almost straight below, it catches the downward faces along the
+  // island's edge and leaves the lit top of the crust alone.
+  const rim = new THREE.DirectionalLight(0xffcf9c, 0);
+  rim.position.set(6, -52, 16);
+  scene.add(rim);
+  const RIM_INTENSITY = 1.15;
   // The title still gets its own fill: enough moonlit wash that both crusts and their edges read
   // behind the copy, while play, build and end keep the darker night above.
   const TITLE_LIGHT = { ambient: 1.55, hemi: 2.35, sun: 2.35, under: 1.8 };
@@ -132,6 +140,35 @@ export function createRenderer(canvas, options = {}) {
   highlight.visible = false;
   scene.add(highlight);
 
+  // A pale outline on the build still's deck planks. The chalk slab hangs in front of the inverted
+  // island's crust in that frame, and without a lit edge it reads as one more grey patch of crust.
+  const deckEdges = new THREE.LineSegments(
+    new THREE.BufferGeometry(),
+    new THREE.LineBasicMaterial({ color: 0xfff2d2, transparent: true, opacity: 0.42 }),
+  );
+  deckEdges.visible = false;
+  scene.add(deckEdges);
+  let deckBuilt = null;
+
+  /** One box outline per deck cell, laid out once for the staged still that asks for them. */
+  function buildDeckEdges(cells) {
+    deckBuilt = cells;
+    const edge = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)).attributes.position.array;
+    const out = new Float32Array(cells.length * edge.length);
+    cells.forEach(([x, y, z], i) => {
+      for (let v = 0; v < edge.length; v += 3) {
+        const at = i * edge.length + v;
+        out[at] = x + 0.5 + edge[v];
+        out[at + 1] = y + 0.5 + edge[v + 1];
+        out[at + 2] = z + 0.5 + edge[v + 2];
+      }
+    });
+    deckEdges.geometry.dispose();
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(out, 3));
+    deckEdges.geometry = geometry;
+  }
+
   // A soft additive halo per glimmer block, so the ore reads as a glowing crystal, not a flat tile.
   function glowTexture() {
     const canvas = document.createElement('canvas');
@@ -159,6 +196,10 @@ export function createRenderer(canvas, options = {}) {
   const crystalMaterial = new THREE.MeshStandardMaterial({
     color: 0x9ffcf0, emissive: 0x3de7dc, emissiveIntensity: 1.6, roughness: 0.25, metalness: 0.1,
   });
+  // The build still draws its crystal in front of the inverted island's dark crust, so it gets a
+  // hotter emissive and a wider halo to hold its own there.
+  const CRYSTAL_GLOW = 1.6;
+  const CRYSTAL_GLOW_STILL = 3.4;
 
   // Short-lived cubes flung from a block as it breaks, and a flash of light at the anchor.
   const burstGeometry = new THREE.BoxGeometry(0.16, 0.16, 0.16);
@@ -522,6 +563,10 @@ export function createRenderer(canvas, options = {}) {
     const quiet = game.stillQuiet === true;
     // The title and the staged build still share the lifted lighting; every play frame keeps night.
     const title = game.run.mode === 'title' || game.brightStill === true;
+    // The build still lights the inverted island's rim, so the crust separates from the sky behind it.
+    rim.intensity = game.rimStill === true ? RIM_INTENSITY : 0;
+    // …and lifts its anchor crystal and its deck edges, which would otherwise sit in that dark crust.
+    const stillLift = game.rimStill === true;
     scene.background = title ? titleSky : nightSky;
     scene.fog.color.copy(title ? titleFog : nightFog);
     scene.fog.density = title ? 0.0068 : 0.0085;
@@ -565,13 +610,17 @@ export function createRenderer(canvas, options = {}) {
       halo.material.opacity = (title ? 0.84 : 0.62) + Math.sin(time * 2.2 + halo.position.x) * 0.12;
     }
 
+    crystalMaterial.emissiveIntensity = stillLift ? CRYSTAL_GLOW_STILL : CRYSTAL_GLOW;
     for (const crystal of crystals) {
       crystal.mesh.rotation.y = time * 0.9;
       crystal.mesh.rotation.x = Math.sin(time * 0.7) * 0.25;
       crystal.mesh.position.y = crystal.baseY + Math.sin(time * 1.6) * 0.06;
-      crystal.light.intensity = 12 + Math.sin(time * 3) * 3;
-      crystal.halo.material.opacity = 0.38 + Math.sin(time * 2.4 + crystal.baseY) * 0.09;
+      crystal.light.intensity = (stillLift ? 22 : 12) + Math.sin(time * 3) * 3;
+      crystal.halo.material.opacity = (stillLift ? 0.62 : 0.38) + Math.sin(time * 2.4 + crystal.baseY) * 0.09;
+      if (stillLift) crystal.halo.scale.set(6.4, 6.4, 1);
     }
+    deckEdges.visible = stillLift && Array.isArray(game.deckCells);
+    if (deckEdges.visible && deckBuilt !== game.deckCells) buildDeckEdges(game.deckCells);
     shaftMaterial.opacity = 0.42 + Math.sin(time * 1.8) * 0.07;
     throatMaterial.opacity = 0.3 + Math.sin(time * 1.8 + 0.6) * 0.05;
 
