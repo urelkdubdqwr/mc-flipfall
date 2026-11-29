@@ -239,6 +239,63 @@ export function createRenderer(canvas, options = {}) {
   const hand = createHand();
   camera.add(hand);
 
+  // A staged still can put the walker itself in the picture: a blocky figure caught between the
+  // islands, with a short trail of streaks left under its feet so the frame reads as an upward fall
+  // rather than a body adrift. Only the play cover asks for it (`game.stillTrail`).
+  function createWalker() {
+    const cloth = new THREE.MeshLambertMaterial({ color: 0xe6d9b4, emissive: 0x6f6547, emissiveIntensity: 0.5 });
+    const skin = new THREE.MeshLambertMaterial({ color: 0xcf9a72, emissive: 0x5f3d24, emissiveIntensity: 0.45 });
+    const boot = new THREE.MeshLambertMaterial({ color: 0x2b2836, emissive: 0x171422, emissiveIntensity: 0.4 });
+    const group = new THREE.Group();
+    const add = (size, material, at, rot) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), material);
+      mesh.position.set(at[0], at[1], at[2]);
+      if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
+      group.add(mesh);
+    };
+
+    // Legs and boots, torso and head, then arms thrown wide: a body in the middle of a flip.
+    add([0.16, 0.62, 0.18], cloth, [-0.11, 0.33, 0]);
+    add([0.16, 0.62, 0.18], cloth, [0.11, 0.33, 0]);
+    add([0.19, 0.16, 0.27], boot, [-0.11, 0.1, 0.04]);
+    add([0.19, 0.16, 0.27], boot, [0.11, 0.1, 0.04]);
+    add([0.42, 0.6, 0.24], cloth, [0, 0.94, 0]);
+    add([0.32, 0.32, 0.3], skin, [0, 1.4, 0]);
+    add([0.13, 0.46, 0.15], cloth, [-0.3, 0.98, 0, 0, 0, 0.55]);
+    add([0.13, 0.46, 0.15], cloth, [0.3, 0.98, 0, 0, 0, -0.55]);
+    add([0.11, 0.11, 0.11], skin, [-0.42, 1.15, 0]);
+    add([0.11, 0.11, 0.11], skin, [0.42, 1.15, 0]);
+
+    // The trail: short streaks spaced down from the boots, bright at the feet and dark at the tail,
+    // so additive blending leaves a clean upward smear instead of a second cloud of specks.
+    const TRAIL_COUNT = 11;
+    const trailPositions = new Float32Array(TRAIL_COUNT * 6);
+    const trailColors = new Float32Array(TRAIL_COUNT * 6);
+    for (let i = 0; i < TRAIL_COUNT; i += 1) {
+      const angle = i * 2.1;
+      const spread = 0.05 + (i / TRAIL_COUNT) * 0.42;
+      const x = Math.cos(angle) * spread;
+      const z = Math.sin(angle) * spread * 0.7;
+      const top = -0.04 - i * 0.11;
+      const length = 0.26 + (i % 3) * 0.15;
+      trailPositions.set([x, top, z, x * 1.3, top - length, z * 1.3], i * 6);
+      trailColors.set([0.97, 0.86, 0.66, 0.04, 0.04, 0.07], i * 6);
+    }
+    const trailGeometry = new THREE.BufferGeometry();
+    trailGeometry.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+    trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
+    const trail = new THREE.LineSegments(trailGeometry, new THREE.LineBasicMaterial({
+      vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending,
+      depthWrite: false, fog: false,
+    }));
+    group.add(trail);
+
+    group.visible = false;
+    scene.add(group);
+    return group;
+  }
+  const walker = createWalker();
+
   // The throat between the islands, dressed: slow-tumbling rocks, a warm dust field and streaks that
   // run along the player's own up, so a fall reads as motion whichever way gravity points.
   const GAP = { x0: 13, x1: 35, y0: 22, y1: 43, z0: 13, z1: 35 };
@@ -489,12 +546,11 @@ export function createRenderer(canvas, options = {}) {
     camera.lookAt(ex + look.x, ey + look.y, ez + look.z);
 
     // The title's glimmers are the only warm lights on the shelf, so they get a wider, brighter halo
-    // there; play keeps the tighter ore glow, and a quiet still pushes it a little so each ore reads.
-    const glowScale = title ? 4.2 : quiet ? 3.7 : 3.2;
+    // there; play keeps the tighter ore glow.
+    const glowScale = title ? 4.2 : 3.2;
     for (const halo of glows) {
       halo.scale.set(glowScale, glowScale, 1);
-      const glow = title ? 0.84 : quiet ? 0.7 : 0.62;
-      halo.material.opacity = glow + Math.sin(time * 2.2 + halo.position.x) * 0.12;
+      halo.material.opacity = (title ? 0.84 : 0.62) + Math.sin(time * 2.2 + halo.position.x) * 0.12;
     }
 
     for (const crystal of crystals) {
@@ -504,24 +560,24 @@ export function createRenderer(canvas, options = {}) {
       crystal.light.intensity = 12 + Math.sin(time * 3) * 3;
       crystal.halo.material.opacity = 0.38 + Math.sin(time * 2.4 + crystal.baseY) * 0.09;
     }
-    shaftMaterial.opacity = (quiet ? 0.56 : 0.42) + Math.sin(time * 1.8) * 0.07;
+    shaftMaterial.opacity = 0.42 + Math.sin(time * 1.8) * 0.07;
 
     // The fist shows wherever the player is the one looking: not behind the title or the end card.
     const playing = game.run.mode === 'play' || game.run.mode === 'paused';
     hand.visible = playing;
-    // A staged still can hold the fist in its own corner instead of the live walk's sway.
-    const pose = game.stillHand;
-    hand.scale.setScalar(pose ? pose.scale : 1);
+    // The staged walker hangs in the throat at the spot the shot asked for, tilted into the flip.
+    const staged = game.stillTrail;
+    walker.visible = staged !== undefined;
+    if (staged) {
+      walker.position.set(staged.x, staged.y + Math.sin(time * 1.7) * 0.04, staged.z);
+      walker.rotation.set(0, staged.yaw, staged.tilt);
+    }
+
     if (playing) {
-      if (pose) {
-        hand.position.set(pose.x, pose.y, pose.z);
-        hand.rotation.set(pose.pitch, pose.yaw, pose.roll);
-      } else {
-        const swing = game.mining ? Math.sin(time * 26) * 0.1 : 0;
-        hand.position.y = -0.56 + Math.sin(time * 1.7) * 0.008 - swing * 0.03;
-        hand.position.x = 0.7 + Math.sin(time * 1.1) * 0.006;
-        hand.rotation.z = -0.16 + Math.sin(time * 1.7) * 0.01 + swing;
-      }
+      const swing = game.mining ? Math.sin(time * 26) * 0.1 : 0;
+      hand.position.y = -0.56 + Math.sin(time * 1.7) * 0.008 - swing * 0.03;
+      hand.position.x = 0.7 + Math.sin(time * 1.1) * 0.006;
+      hand.rotation.z = -0.16 + Math.sin(time * 1.7) * 0.01 + swing;
     }
 
     // Everything inside the throat streams the way a fall feels: along the player's own up, so the
