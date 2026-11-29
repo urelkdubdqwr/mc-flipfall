@@ -117,12 +117,16 @@
     background: linear-gradient(90deg, transparent, rgba(126, 240, 226, 0.7), transparent); }
   .blurb { margin: 18px auto 0; font-size: 15px; line-height: 1.6; color: #c2cbdd; max-width: 480px;
     text-shadow: 0 2px 14px rgba(3, 4, 9, 0.85); }
-  .keys { margin: 22px auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 22px;
-    font-size: 12.5px; color: var(--dim); text-align: left; max-width: 470px; }
-  .keys span { display: flex; align-items: center; gap: 9px; }
+  /* Each hint sits on its own dark chip: the lifted sky behind the title is bright enough that plain
+     grey text washes out, and a chip per hint keeps the label legible without covering the islands. */
+  .keys { margin: 22px auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 14px;
+    font-size: 12.5px; color: var(--text); text-align: left; max-width: 490px; }
+  .keys span { display: flex; align-items: center; gap: 9px; padding: 4px 10px 4px 4px; border-radius: 7px;
+    background: rgba(7, 10, 20, 0.66); border: 1px solid rgba(158, 196, 236, 0.2);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); }
   .keys b { flex: none; width: 102px; font: 600 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.05em;
-    color: var(--text); background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.16);
-    border-bottom-color: rgba(0, 0, 0, 0.45); border-radius: 5px; padding: 5px 6px; text-align: center; white-space: nowrap; }
+    color: #ffffff; background: rgba(255, 255, 255, 0.13); border: 1px solid rgba(255, 255, 255, 0.34);
+    border-bottom-color: rgba(0, 0, 0, 0.55); border-radius: 5px; padding: 5px 6px; text-align: center; white-space: nowrap; }
   button { pointer-events: auto; margin-top: 26px; font: inherit; font-size: 15px; font-weight: 700; letter-spacing: 0.06em;
     color: #07131a; background: linear-gradient(180deg, #a9fff4, var(--aqua)); border: 0; border-radius: 999px;
     padding: 13px 38px; cursor: pointer; box-shadow: 0 10px 30px rgba(126, 240, 226, 0.25); }
