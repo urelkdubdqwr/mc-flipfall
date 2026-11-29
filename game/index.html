@@ -24,7 +24,7 @@
 
   #hud { position: fixed; inset: 0; pointer-events: none; user-select: none; }
   #hud.title-mode { display: none; }
-  #hud.end-mode #held, #hud.end-mode #hotbar { display: none; }
+  #hud.end-mode #held, #hud.end-mode #hotbar, #hud.end-mode #crosshair { display: none; }
   .panel {
     background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
     backdrop-filter: blur(7px); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
@@ -131,11 +131,20 @@
     color: #07131a; background: linear-gradient(180deg, #a9fff4, var(--aqua)); border: 0; border-radius: 999px;
     padding: 13px 38px; cursor: pointer; box-shadow: 0 10px 30px rgba(126, 240, 226, 0.25); }
   button:hover { filter: brightness(1.08); }
-  #end-name { font-size: 40px; letter-spacing: 0.06em; margin: 0; font-weight: 800; }
-  #end-line { color: #c2cbdd; margin: 12px 0 22px; font-size: 15px; }
-  .tally { display: flex; gap: 30px; justify-content: center; font-variant-numeric: tabular-nums; }
-  .tally div { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
+  /* The end still shows the world behind the tally: a lighter vignette than the pause screen keeps
+     both islands readable under the copy instead of drowning them in near-black. */
+  #end { background: radial-gradient(ellipse 84% 78% at 50% 44%, rgba(8, 11, 24, 0.08), rgba(7, 10, 22, 0.3) 62%, rgba(5, 7, 16, 0.55)); }
+  #end-name { font-size: 40px; letter-spacing: 0.06em; margin: 0; font-weight: 800; text-shadow: 0 2px 16px rgba(3, 4, 9, 0.85); }
+  #end-line { color: #d7dfee; margin: 12px 0 22px; font-size: 15px; text-shadow: 0 2px 12px rgba(3, 4, 9, 0.9); }
+  .tally { display: flex; gap: 30px; justify-content: center; font-variant-numeric: tabular-nums; align-items: flex-end; }
+  .tally div { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim);
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 66px;
+    text-shadow: 0 2px 10px rgba(3, 4, 9, 0.9); }
   .tally strong { display: block; font-size: 24px; letter-spacing: 0.02em; color: var(--text); margin-top: 6px; text-transform: none; }
+  /* The score is the one number the card exists for: larger than time and best, and warm against the
+     blue islands so it lands at a glance. */
+  .tally .score { color: var(--amber); }
+  #end-score { font-size: 44px; line-height: 1; letter-spacing: 0.01em; text-shadow: 0 0 22px rgba(255, 180, 94, 0.45), 0 2px 10px rgba(3, 4, 9, 0.85); }
   #pause { cursor: pointer; }
   #pause .inner p { color: var(--dim); letter-spacing: 0.18em; text-transform: uppercase; font-size: 12px; }
 </style>
@@ -195,7 +204,7 @@
     <h2 id="end-name">The dark lets go</h2>
     <p id="end-line"></p>
     <div class="tally">
-      <div>Score<strong id="end-score">0</strong></div>
+      <div class="score">Score<strong id="end-score">0</strong></div>
       <div>Time<strong id="end-time">0:00</strong></div>
       <div>Best<strong id="end-best">—</strong></div>
     </div>

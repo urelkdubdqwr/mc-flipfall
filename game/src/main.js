@@ -199,7 +199,10 @@ function setupShot() {
     game.player.vel = { x: 0, y: 0, z: 0 };
     game.player.onGround = true;
     game.player.yaw = 0.35;
-    game.player.pitch = 0.12;
+    game.player.pitch = 0.2;
+    // Lit like the title card: the freed shelf and the inverted island both have to read behind the
+    // tally, not sit as near-black silhouettes around it.
+    game.brightStill = true;
     const { run } = game;
     run.stock[LOAM] = 4;
     run.stock[CHALK] = 2;
