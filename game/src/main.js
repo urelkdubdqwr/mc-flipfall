@@ -136,33 +136,55 @@ function setupShot() {
     game.run.time = 78;
   }
   if (shot === 'build') {
-    // Under the inverted island, on the crust the flip drops you to, beside a chalk shelf hung off
-    // its underside: the kind of build only standing on the ceiling makes possible.
-    game.player.upSign = -1;
-    game.player.pos = { x: 25, y: CEIL_SKIN - 0.05, z: 36 };
-    game.player.yaw = 0.5;
-    game.player.pitch = 0.18;
+    // From the floor crust, looking up the throat at a chalk deck hung from the inverted island: a
+    // wide, two-deep platform whose far lip runs out past the ceiling's north rim over the void, with
+    // a thick chalk wall at its near edge climbing to the crust. That wall is the whole point — it
+    // makes the deck read as a build on the ceiling island rather than a slab floating in the gap. The
+    // anchor crystal and its shaft stand to the left of the deck, and a mined pocket opens in the
+    // crust just ahead of the player's feet, its far wall dropping to a chalk floor.
+    game.player.upSign = 1;
+    game.player.pos = { x: 31.5, y: FLOOR_TOP + 1.05, z: 39.5 };
+    game.player.yaw = 0.08;
+    game.player.pitch = 0.19;
     game.player.vel = { x: 0, y: 0, z: 0 };
     game.player.onGround = true;
-    // A two-deep deck out from the crust, tied back up to it by a short sill.
-    const placed = [
-      [19, 42, 29], [20, 42, 29], [21, 42, 29], [22, 42, 29], [23, 42, 29],
-      [19, 42, 30], [20, 42, 30], [21, 42, 30], [22, 42, 30], [23, 42, 30],
-      [20, 43, 29], [21, 43, 29], [22, 43, 29],
-    ];
+
+    // The pocket: a seven-by-six shaft three blocks down through the loam crust, so the pit reads as
+    // a mined hole in the foreground with broken walls instead of a single dark tile.
+    for (let x = 26; x <= 32; x += 1) {
+      for (let z = 27; z <= 32; z += 1) {
+        for (let y = FLOOR_TOP; y >= FLOOR_TOP - 2; y -= 1) game.world.set(x, y, z, AIR);
+      }
+    }
+
+    // The deck: twelve deep and eleven wide, two thick, its north lip hanging out past the ceiling
+    // rim with a raised parapet. A broad chalk wall stands on its near edge and climbs the whole way
+    // to the crust, so the pale deck, wall and parapet read as one build hanging off the inverted
+    // island instead of a slab in the gap.
+    const placed = [];
+    for (let x = 27; x <= 37; x += 1) {
+      for (let z = 4; z <= 15; z += 1) placed.push([x, 30, z], [x, 31, z]);
+    }
+    for (let x = 27; x <= 37; x += 1) placed.push([x, 32, 4]);
+    for (let z = 4; z <= 15; z += 1) placed.push([37, 32, z]);
+    for (let x = 28; x <= 33; x += 1) {
+      for (let z = 13; z <= 14; z += 1) {
+        for (let y = 32; y <= 43; y += 1) placed.push([x, y, z]);
+      }
+    }
     for (const [x, y, z] of placed) {
       if (game.world.get(x, y, z) === AIR) game.world.set(x, y, z, CHALK);
     }
-    game.target = raycastVoxel(game.world, eyeOf(game.player), lookOf(game.player), REACH);
+    game.target = null;
     game.mining = null;
     const { run } = game;
-    run.stock[LOAM] = 4;
-    run.stock[CHALK] = 2;
+    run.stock[LOAM] = 5;
+    run.stock[CHALK] = 3;
     run.stock[SOOT] = 1;
     run.slot = 1;
-    run.glimmers = 4;
-    run.score = 360;
-    run.time = 71;
+    run.glimmers = 6;
+    run.score = 540;
+    run.time = 64;
     run.message = '';
     run.messageTime = 0;
   }
