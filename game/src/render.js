@@ -181,8 +181,9 @@ export function createRenderer(canvas, options = {}) {
     paint.fillRect(0, 0, 64, 64);
     return new THREE.CanvasTexture(canvas);
   }
+  const shaftMap = shaftTexture();
   const shaftMaterial = new THREE.SpriteMaterial({
-    map: shaftTexture(), color: 0xffffff, transparent: true, opacity: 0.34,
+    map: shaftMap, color: 0xffffff, transparent: true, opacity: 0.34,
     blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
   });
   // One shaft for the whole throat: the two crystals' light meets as a single column instead of two
@@ -192,6 +193,17 @@ export function createRenderer(canvas, options = {}) {
   shaft.position.set(CENTER_X + 0.5, 32.5, CENTER_Z + 0.5);
   shaft.scale.set(4.2, 20, 1);
   scene.add(shaft);
+
+  // A wider bloom of the same aqua light where the column's two ends meet mid-throat: the beam's
+  // waist reads as a source of glow rather than a flat band.
+  const throatMaterial = new THREE.SpriteMaterial({
+    map: shaftMap, color: 0xffffff, transparent: true, opacity: 0.3,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+  });
+  const throatGlow = new THREE.Sprite(throatMaterial);
+  throatGlow.position.copy(shaft.position);
+  throatGlow.scale.set(9, 9, 1);
+  scene.add(throatGlow);
 
   // The one first-person viewmodel: a hand holding a chalk block. It is the bright foreground
   // anchor a still needs — something alive in the near corner to balance the two islands.
@@ -561,6 +573,7 @@ export function createRenderer(canvas, options = {}) {
       crystal.halo.material.opacity = 0.38 + Math.sin(time * 2.4 + crystal.baseY) * 0.09;
     }
     shaftMaterial.opacity = 0.42 + Math.sin(time * 1.8) * 0.07;
+    throatMaterial.opacity = 0.3 + Math.sin(time * 1.8 + 0.6) * 0.05;
 
     // The fist shows wherever the player is the one looking: not behind the title or the end card.
     const playing = game.run.mode === 'play' || game.run.mode === 'paused';
