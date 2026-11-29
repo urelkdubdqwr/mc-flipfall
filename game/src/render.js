@@ -446,7 +446,8 @@ export function createRenderer(canvas, options = {}) {
   function draw(game) {
     const { world, player } = game;
     time += game.frameTime ?? 0;
-    const title = game.run.mode === 'title';
+    // The title and the staged build still share the lifted lighting; every play frame keeps night.
+    const title = game.run.mode === 'title' || game.brightStill === true;
     scene.background = title ? titleSky : nightSky;
     scene.fog.color.copy(title ? titleFog : nightFog);
     scene.fog.density = title ? 0.0068 : 0.0085;

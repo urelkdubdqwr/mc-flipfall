@@ -141,16 +141,17 @@ function setupShot() {
     game.run.time = 78;
   }
   if (shot === 'build') {
-    // From the floor crust, looking up the throat at a chalk deck hung from the inverted island: a
-    // wide, two-deep platform whose far lip runs out past the ceiling's north rim over the void, with
-    // a thick chalk wall at its near edge climbing to the crust. That wall is the whole point — it
-    // makes the deck read as a build on the ceiling island rather than a slab floating in the gap. The
-    // anchor crystal and its shaft stand to the left of the deck, and a mined pocket opens in the
-    // crust just ahead of the player's feet, its far wall dropping to a chalk floor.
+    // From the shelf's south rim, far enough back that the whole inverted island hangs in frame with
+    // sky around it: the crust spans the top of the card, the chalk deck hangs off its underside with a
+    // wall climbing back to the crust, and the mined pocket sits in the floor crust below. That
+    // distance is the point — up close the island is a ceiling and its rim runs off the top edge.
     game.player.upSign = 1;
-    game.player.pos = { x: 31.5, y: FLOOR_TOP + 1.05, z: 39.5 };
-    game.player.yaw = 0.08;
-    game.player.pitch = 0.19;
+    game.player.pos = { x: 24.5, y: FLOOR_TOP + 1.05, z: 62 };
+    game.player.yaw = 0;
+    game.player.pitch = 0.36;
+    // The whole build still is lit like the title card: the far crust and the deck would otherwise
+    // read as near-black silhouettes against the night.
+    game.brightStill = true;
     game.player.vel = { x: 0, y: 0, z: 0 };
     game.player.onGround = true;
 
@@ -162,18 +163,16 @@ function setupShot() {
       }
     }
 
-    // The deck: twelve deep and eleven wide, two thick, its north lip hanging out past the ceiling
-    // rim with a raised parapet. A broad chalk wall stands on its near edge and climbs the whole way
-    // to the crust, so the pale deck, wall and parapet read as one build hanging off the inverted
-    // island instead of a slab in the gap.
+    // The deck: eleven by eleven, two deep, hung under the middle of the inverted island so it sits
+    // square in the new framing. A broad chalk wall stands on its south edge and climbs the whole way
+    // to the crust, so the pale deck and wall read as one build hanging off the inverted island
+    // instead of a slab adrift in the gap.
     const placed = [];
-    for (let x = 27; x <= 37; x += 1) {
-      for (let z = 4; z <= 15; z += 1) placed.push([x, 30, z], [x, 31, z]);
+    for (let x = 29; x <= 39; x += 1) {
+      for (let z = 24; z <= 34; z += 1) placed.push([x, 30, z], [x, 31, z]);
     }
-    for (let x = 27; x <= 37; x += 1) placed.push([x, 32, 4]);
-    for (let z = 4; z <= 15; z += 1) placed.push([37, 32, z]);
-    for (let x = 28; x <= 33; x += 1) {
-      for (let z = 13; z <= 14; z += 1) {
+    for (let x = 29; x <= 34; x += 1) {
+      for (let z = 32; z <= 33; z += 1) {
         for (let y = 32; y <= 43; y += 1) placed.push([x, y, z]);
       }
     }
