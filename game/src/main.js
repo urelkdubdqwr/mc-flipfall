@@ -107,7 +107,13 @@ function setupShot() {
     game.player.pos = { x: 24.5, y: 32.6, z: 70 };
     game.player.yaw = 0;
     game.player.pitch = -0.0434;
-    game.cameraRoll = 0.62;
+    // A gentler roll: enough that the frame still reads as a flip, shallow enough that both islands
+    // lie near level and can be read at a glance.
+    game.cameraRoll = 0.4;
+    // The cover still is staged for reading, not for motion: thin the throat's specks and tuck the
+    // fist into the corner, well clear of the shelf and the beam.
+    game.stillQuiet = true;
+    game.stillHand = { scale: 0.82, x: 0.94, y: -0.66, z: -1.15, pitch: 0.1, yaw: -0.45, roll: -0.18 };
     game.player.vel = { x: 0, y: 3.2, z: 0 };
     game.player.onGround = false;
     collectGlimmers(4);

@@ -273,6 +273,7 @@ export function createRenderer(canvas, options = {}) {
       }));
       mesh.position.set(at.x, at.y, at.z);
       mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      mesh.userData.big = big;
       mesh.userData.spin = { x: (Math.random() - 0.5) * (big ? 0.35 : 0.9), y: (Math.random() - 0.5) * 0.9 };
       mesh.userData.rise = big ? 0.35 + Math.random() * 0.5 : 0.5 + Math.random() * 1.4;
       rockGroup.add(mesh);
@@ -446,6 +447,10 @@ export function createRenderer(canvas, options = {}) {
   function draw(game) {
     const { world, player } = game;
     time += game.frameTime ?? 0;
+    // A staged still can ask for a quieter throat: fewer motes and streaks, and only the whole
+    // drifting blocks, so the islands, their glimmers and the beam carry the picture instead of a
+    // field of specks.
+    const quiet = game.stillQuiet === true;
     // The title and the staged build still share the lifted lighting; every play frame keeps night.
     const title = game.run.mode === 'title' || game.brightStill === true;
     scene.background = title ? titleSky : nightSky;
@@ -484,11 +489,12 @@ export function createRenderer(canvas, options = {}) {
     camera.lookAt(ex + look.x, ey + look.y, ez + look.z);
 
     // The title's glimmers are the only warm lights on the shelf, so they get a wider, brighter halo
-    // there; play keeps the tighter ore glow.
-    const glowScale = title ? 4.2 : 3.2;
+    // there; play keeps the tighter ore glow, and a quiet still pushes it a little so each ore reads.
+    const glowScale = title ? 4.2 : quiet ? 3.7 : 3.2;
     for (const halo of glows) {
       halo.scale.set(glowScale, glowScale, 1);
-      halo.material.opacity = (title ? 0.84 : 0.62) + Math.sin(time * 2.2 + halo.position.x) * 0.12;
+      const glow = title ? 0.84 : quiet ? 0.7 : 0.62;
+      halo.material.opacity = glow + Math.sin(time * 2.2 + halo.position.x) * 0.12;
     }
 
     for (const crystal of crystals) {
@@ -498,16 +504,24 @@ export function createRenderer(canvas, options = {}) {
       crystal.light.intensity = 12 + Math.sin(time * 3) * 3;
       crystal.halo.material.opacity = 0.38 + Math.sin(time * 2.4 + crystal.baseY) * 0.09;
     }
-    shaftMaterial.opacity = 0.42 + Math.sin(time * 1.8) * 0.07;
+    shaftMaterial.opacity = (quiet ? 0.56 : 0.42) + Math.sin(time * 1.8) * 0.07;
 
     // The fist shows wherever the player is the one looking: not behind the title or the end card.
     const playing = game.run.mode === 'play' || game.run.mode === 'paused';
     hand.visible = playing;
+    // A staged still can hold the fist in its own corner instead of the live walk's sway.
+    const pose = game.stillHand;
+    hand.scale.setScalar(pose ? pose.scale : 1);
     if (playing) {
-      const swing = game.mining ? Math.sin(time * 26) * 0.1 : 0;
-      hand.position.y = -0.56 + Math.sin(time * 1.7) * 0.008 - swing * 0.03;
-      hand.position.x = 0.7 + Math.sin(time * 1.1) * 0.006;
-      hand.rotation.z = -0.16 + Math.sin(time * 1.7) * 0.01 + swing;
+      if (pose) {
+        hand.position.set(pose.x, pose.y, pose.z);
+        hand.rotation.set(pose.pitch, pose.yaw, pose.roll);
+      } else {
+        const swing = game.mining ? Math.sin(time * 26) * 0.1 : 0;
+        hand.position.y = -0.56 + Math.sin(time * 1.7) * 0.008 - swing * 0.03;
+        hand.position.x = 0.7 + Math.sin(time * 1.1) * 0.006;
+        hand.rotation.z = -0.16 + Math.sin(time * 1.7) * 0.01 + swing;
+      }
     }
 
     // Everything inside the throat streams the way a fall feels: along the player's own up, so the
@@ -515,7 +529,14 @@ export function createRenderer(canvas, options = {}) {
     if (!debrisBuilt) buildDebris(world);
     const dt = game.frameTime ?? 0;
     const lift = player.upSign;
+    dustGeometry.setDrawRange(0, quiet ? 64 : DUST_COUNT);
+    dust.material.opacity = quiet ? 0.28 : 0.55;
+    dust.material.size = quiet ? 0.12 : 0.15;
+    streakGeometry.setDrawRange(0, (quiet ? 10 : STREAK_COUNT) * 2);
+    streakField.material.opacity = quiet ? 0.3 : 0.45;
     for (const rock of rocks) {
+      // Only the whole drifting blocks stay in a quiet still; the pebbles were pure speckle.
+      rock.visible = !quiet || rock.userData.big === true;
       rock.position.y += lift * rock.userData.rise * dt;
       rock.rotation.x += rock.userData.spin.x * dt;
       rock.rotation.y += rock.userData.spin.y * dt;
